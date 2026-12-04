@@ -1,7 +1,7 @@
 import { toKey } from '../keymap';
 import type { DeviceInfo, Platform } from '../types';
 import { tizenGlobals } from './api';
-import { tizenCatalogFiles } from './files';
+import { tizenCatalogFiles, tizenStorage } from './files';
 import { AvPlayPlayer } from './player';
 
 let files: ReturnType<typeof tizenCatalogFiles> | null = null;
@@ -96,6 +96,7 @@ export const tizenPlatform: Platform = {
     if (files === null) files = tizenCatalogFiles();
     return files;
   },
+  storageInfo: () => tizenStorage(),
   async systemUsage() {
     const info = tizenGlobals().tizen?.systeminfo;
     const ramTotal = info?.getTotalMemory();

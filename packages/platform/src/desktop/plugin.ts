@@ -1,4 +1,5 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
+import type { StorageInfo } from '../types';
 
 /**
  * The Mac app's native commands (apps/desktop/src-tauri/src): one place for their names and
@@ -38,6 +39,7 @@ export const native = {
     read: (path: string) => invoke<string | null>('files_read', { path }),
     removeDir: (path: string) => invoke<void>('files_remove_dir', { path }),
     freeBytes: () => invoke<number | null>('files_free_bytes'),
+    storageInfo: () => invoke<StorageInfo>('files_storage_info'),
   },
   systemUsage: () => invoke<{ ramUsed: number; ramTotal: number; appUsed: number }>('system_usage'),
   measureDownload(url: string, seconds: number, onProgress: (p: { bytes: number; ms: number }) => void) {

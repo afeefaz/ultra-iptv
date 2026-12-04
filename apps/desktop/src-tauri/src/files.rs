@@ -128,21 +128,69 @@ pub fn files_remove_dir(app: AppHandle, path: String) -> Result<(), String> {
 pub fn files_free_bytes(app: AppHandle) -> Option<u64> {
     let dir = app.path().app_data_dir().ok()?;
     fs::create_dir_all(&dir).ok()?;
-    free_space(&dir)
+    disk_space(&dir).map(|(free, _)| free)
 }
 
+/** For the debug screen: where the catalogue is, how full the disk is, and the app's size. */
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageInfo {
+    path: Option<String>,
+    total_bytes: Option<u64>,
+    free_bytes: Option<u64>,
+    app_bytes: Option<u64>,
+    catalog_bytes: Option<u64>,
+}
+
+#[tauri::command]
+pub async fn files_storage_info(app: AppHandle) -> StorageInfo {
+    let data = app.path().app_data_dir().ok();
+    let catalog = root(&app).ok();
+    tauri::async_runtime::spawn_blocking(move || {
+        let space = data.as_deref().and_then(disk_space);
+        StorageInfo {
+            path: catalog.as_ref().map(|p| p.to_string_lossy().into_owned()),
+            total_bytes: space.map(|(_, total)| total),
+            free_bytes: space.map(|(free, _)| free),
+            app_bytes: data.as_deref().map(dir_size),
+            catalog_bytes: catalog.as_deref().map(dir_size),
+        }
+    })
+    .await
+    .unwrap_or(StorageInfo { path: None, total_bytes: None, free_bytes: None, app_bytes: None, catalog_bytes: None })
+}
+
+/** A folder's size: the folder itself may be reached through a link, but links inside aren't followed. */
+fn dir_size(dir: &Path) -> u64 {
+    fs::read_dir(dir)
+        .map(|entries| entries.flatten().map(|e| entry_size(&e.path())).sum())
+        .unwrap_or(0)
+}
+
+fn entry_size(path: &Path) -> u64 {
+    let Ok(meta) = fs::symlink_metadata(path) else { return 0 };
+    if meta.is_file() {
+        meta.len()
+    } else if meta.is_dir() {
+        dir_size(path)
+    } else {
+        0
+    }
+}
+
+/** (free, total) bytes of the disk a folder is on. */
 #[cfg(unix)]
-fn free_space(dir: &Path) -> Option<u64> {
+fn disk_space(dir: &Path) -> Option<(u64, u64)> {
     let c = std::ffi::CString::new(dir.to_string_lossy().as_bytes()).ok()?;
     let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
     if unsafe { libc::statvfs(c.as_ptr(), &mut st) } != 0 {
         return None;
     }
-    Some(st.f_bavail as u64 * st.f_frsize as u64)
+    Some((st.f_bavail as u64 * st.f_frsize as u64, st.f_blocks as u64 * st.f_frsize as u64))
 }
 
 #[cfg(windows)]
-fn free_space(dir: &Path) -> Option<u64> {
+fn disk_space(dir: &Path) -> Option<(u64, u64)> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
     let wide: Vec<u16> = dir
@@ -151,18 +199,19 @@ fn free_space(dir: &Path) -> Option<u64> {
         .chain(std::iter::once(0))
         .collect();
     let mut free = 0u64;
+    let mut total = 0u64;
     let ok = unsafe {
         GetDiskFreeSpaceExW(
             wide.as_ptr(),
             &mut free,
-            std::ptr::null_mut(),
+            &mut total,
             std::ptr::null_mut(),
         )
     };
     if ok == 0 {
         None
     } else {
-        Some(free)
+        Some((free, total))
     }
 }
 
@@ -176,6 +225,20 @@ mod tests {
         let file = dir.join(name);
         fs::write(&file, text).unwrap();
         file
+    }
+
+    #[test]
+    fn counts_a_folder_without_following_links_inside() {
+        let dir = std::env::temp_dir().join(format!("ultra-size-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("sub")).unwrap();
+        fs::write(dir.join("a.txt"), "12345").unwrap();
+        fs::write(dir.join("sub/b.txt"), "123").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(dir.join("sub"), dir.join("link")).unwrap();
+        assert_eq!(dir_size(&dir), 8);
+        assert!(disk_space(&dir).map(|(free, total)| free <= total && total > 0).unwrap_or(false));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

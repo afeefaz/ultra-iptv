@@ -87,6 +87,7 @@ export async function createDesktopPlatform(): Promise<Platform> {
     },
     // Fast from the start: faster loading and less memory for big playlists (Settings can change it).
     systemUsage: () => native.systemUsage(),
+    storageInfo: () => native.files.storageInfo(),
     async download(url, { seconds, onProgress, isCancelled }) {
       const result = await native.measureDownload(url, seconds, (p) => {
         if (isCancelled?.()) void native.cancelDownload();

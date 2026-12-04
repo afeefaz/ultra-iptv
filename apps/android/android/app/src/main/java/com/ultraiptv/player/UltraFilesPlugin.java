@@ -152,6 +152,42 @@ public class UltraFilesPlugin extends Plugin {
         }
     }
 
+    /** For the debug screen: where the catalogue is, how full the device is, and the app's size. */
+    @PluginMethod
+    public void storageInfo(PluginCall call) {
+        new Thread(() -> {
+            File files = getContext().getFilesDir();
+            JSObject result = new JSObject();
+            result.put("path", root().getAbsolutePath());
+            result.put("totalBytes", files.getTotalSpace());
+            result.put("freeBytes", files.getUsableSpace());
+            result.put("appBytes", sizeOf(getContext().getDataDir()));
+            result.put("catalogBytes", sizeOf(root()));
+            call.resolve(result);
+        }).start();
+    }
+
+    /** A folder's size, not following links inside it (the app folder links to its code elsewhere). */
+    private static long sizeOf(File file) {
+        if (file == null || !file.exists()) return 0;
+        if (file.isFile()) return file.length();
+        long total = 0;
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) if (!isLink(child)) total += sizeOf(child);
+        return total;
+    }
+
+    /** The entry itself is a link: its real path isn't its real folder plus its name. */
+    private static boolean isLink(File file) {
+        try {
+            File parent = file.getParentFile();
+            if (parent == null) return false;
+            return !file.getCanonicalFile().equals(new File(parent.getCanonicalFile(), file.getName()));
+        } catch (IOException e) {
+            return true;
+        }
+    }
+
     @PluginMethod
     public void freeBytes(PluginCall call) {
         JSObject result = new JSObject();

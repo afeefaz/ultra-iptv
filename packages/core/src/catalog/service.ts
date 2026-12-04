@@ -3,7 +3,7 @@ import { log, logging } from '../log';
 import { createLimiter } from '../net/limit';
 import { perf } from '../perf/perf';
 import type { SpeedTargets } from '../net/speed';
-import { AppError, getTextStream, toErrorInfo, usesNativeHttp } from '../net/http';
+import { AppError, CancelToken, cancelledError, getTextStream, toErrorInfo, usesNativeHttp } from '../net/http';
 import { checkPin, hashPin, isValidPin, type PinHash } from '../secure/pin';
 import { SecretBox } from '../secure/secret-box';
 import { M3uParser, type M3uEntry } from '../sources/m3u';
@@ -100,6 +100,13 @@ const EPG_RETRY_AFTER_MS = 10 * 60_000;
 const EPG_PAUSE_AFTER_FAILURES = 6;
 /** …for this long. */
 const EPG_PAUSE_MS = 2 * 60_000;
+/**
+ * A refusal (5xx, 429) or no answer means the server is protecting itself, maybe from too many
+ * requests: the guide stops asking it at once, for this long.
+ */
+const EPG_REFUSED_PAUSE_MS = 10 * 60_000;
+/** Guide requests to one playlist start at least this far apart: at most 2.5 a second. */
+const EPG_SPACING_MS = 400;
 const W = { small: 1, list: 4, save: 3 };
 const XTREAM_TOTAL = W.small * 4 + W.list * 3 + W.save * 3;
 const M3U_TOTAL = W.list * 3 + W.save * 3;
@@ -146,7 +153,9 @@ export class PlaylistService {
   private readonly searchCache = new Map<string, SearchIndex>();
   private readonly versionIndexes = new Map<string, Promise<Map<string, string[]>>>();
   private readonly epgInflight = new Map<string, Promise<EpgEntry[]>>();
-  private readonly epgLimit = createLimiter(3);
+  private readonly epgLimit = createLimiter(2);
+  /** When the next guide request to each playlist may start (EPG_SPACING_MS). */
+  private readonly epgNextAt = new Map<string, number>();
   /** When each channel's guide last failed, and failures in a row per playlist (see shortEpg). */
   private readonly epgFailed = new Map<string, number>();
   private readonly epgFailures = new Map<string, number>();
@@ -183,13 +192,28 @@ export class PlaylistService {
     this.box,
   );
 
+  /** Stop buttons of the updates running now, by playlist. */
+  private readonly stops = new Map<string, CancelToken>();
+
   constructor(private readonly hooks: ServiceHooks) {}
 
-  /** Registers every saved playlist's credentials with the redactors. */
+  /**
+   * Registers every saved playlist's credentials with the redactors, and notes updates the last
+   * run never finished (the app closed, or the system closed it for memory): those aren't started
+   * again by themselves, so a TV that runs out of memory can't close the app on every start.
+   */
   async init(): Promise<void> {
     const db = await openUltraDb();
     void this.pruneEpg();
     for (const record of await db.getAll('playlists')) {
+      if (record.refreshRunning && !this.running.has(record.id)) {
+        log.warn('playlist', 'last update did not finish', { playlist: record.id });
+        await db.put('playlists', {
+          ...record,
+          refreshRunning: false,
+          lastError: { code: 'interrupted', message: 'The last update did not finish' },
+        });
+      }
       try {
         this.registerSecrets(record, await this.secret(record.id));
       } catch (e) {
@@ -329,13 +353,45 @@ export class PlaylistService {
     this.hooks.changed(null, []);
   }
 
+  /** Stop pressed: what was already saved stays, the rest of this update is dropped. */
+  stopRefresh(id: string): void {
+    const stop = this.stops.get(id);
+    if (!stop) return;
+    log.info('playlist', 'update stopped', { playlist: id });
+    stop.cancel();
+  }
+
+  /**
+   * Each playlist's server and login, for the on-device debug screen to show in place of the
+   * hidden ones. Logs themselves never hold them.
+   */
+  async debugLogins(): Promise<Array<{ server?: string; username?: string; password?: string; m3uUrl?: string }>> {
+    const db = await openUltraDb();
+    const out: Array<{ server?: string; username?: string; password?: string; m3uUrl?: string }> = [];
+    for (const record of await db.getAll('playlists')) {
+      try {
+        const secret = await this.secret(record.id);
+        out.push({ server: secret.server, username: secret.username, password: secret.password, m3uUrl: secret.m3uUrl });
+      } catch {
+        // credentials missing: nothing to show
+      }
+    }
+    return out;
+  }
+
   refresh(id: string): Promise<RefreshResult> {
     // One refresh per playlist at a time; callers share the running one.
     let running = this.running.get(id);
     if (!running) {
       // No Promise#finally: the worker bundle has no polyfills and Chrome 53 lacks it.
-      const done = () => this.running.delete(id);
-      running = this.doRefresh(id).then(
+      const done = () => {
+        this.running.delete(id);
+        this.stops.delete(id);
+      };
+      // Ready before anything else, so Stop works from the very first moment.
+      const stop = new CancelToken();
+      this.stops.set(id, stop);
+      running = this.doRefresh(id, stop).then(
         (r) => {
           done();
           return r;
@@ -419,16 +475,25 @@ export class PlaylistService {
     // A provider that failed is left alone for a while: every row shown or focused again would
     // otherwise ask again, and a struggling server (502s) gets a storm of requests.
     const failedAt = this.epgFailed.get(key);
-    const paused = this.epgPausedUntil.get(playlistId) ?? 0;
-    if ((failedAt !== undefined && now - failedAt < EPG_RETRY_AFTER_MS) || now < paused) {
+    // Not asked: a refusal or failures paused it, this channel failed recently, or the playlist is
+    // updating (its big downloads come first, and the server gets one burst at a time). Without
+    // old data it's an error, so the screen asks again later instead of keeping an empty guide.
+    const skip = () => {
       perf.count('cache.epg.skipped');
-      return cached ? cached.items : [];
-    }
+      if (cached) return cached.items;
+      throw new AppError({ code: 'cancelled', message: 'Guide not asked now' });
+    };
+    if ((failedAt !== undefined && now - failedAt < EPG_RETRY_AFTER_MS) || this.epgPaused(playlistId)) return skip();
     perf.count('cache.epg.miss');
     let pending = this.epgInflight.get(key);
     if (!pending) {
       const done = () => this.epgInflight.delete(key);
       pending = this.epgLimit(async () => {
+        // Spaced out: a screen of new rows becomes a steady trickle instead of a burst.
+        const slot = Math.max(Date.now(), this.epgNextAt.get(playlistId) ?? 0);
+        this.epgNextAt.set(playlistId, slot + EPG_SPACING_MS);
+        if (slot > Date.now()) await new Promise((r) => setTimeout(r, slot - Date.now()));
+        if (this.epgPaused(playlistId)) return skip();
         const record = await db.get('playlists', playlistId);
         if (!record || record.type !== 'xtream') return [];
         const items = parseShortEpg(await this.xtream(await this.secret(playlistId), record.userAgent).shortEpg(streamId));
@@ -443,7 +508,15 @@ export class PlaylistService {
         },
         (e) => {
           done();
+          const info = toErrorInfo(e);
+          if (info.code === 'cancelled') throw e;
           this.epgFailed.set(key, Date.now());
+          if ((info.code === 'http' && ((info.status ?? 0) >= 500 || info.status === 429)) || info.code === 'timeout') {
+            if (!this.epgPaused(playlistId)) log.warn('epg', 'guide paused: the provider refused', { playlist: playlistId, minutes: EPG_REFUSED_PAUSE_MS / 60_000, error: info });
+            this.epgPausedUntil.set(playlistId, Date.now() + EPG_REFUSED_PAUSE_MS);
+            if (cached) return cached.items;
+            throw e;
+          }
           const failures = (this.epgFailures.get(playlistId) ?? 0) + 1;
           this.epgFailures.set(playlistId, failures);
           if (failures === EPG_PAUSE_AFTER_FAILURES) {
@@ -459,6 +532,11 @@ export class PlaylistService {
       this.epgInflight.set(key, pending);
     }
     return pending;
+  }
+
+  /** Guide requests to this playlist wait: paused after a refusal, or while it updates. */
+  private epgPaused(playlistId: string): boolean {
+    return Date.now() < (this.epgPausedUntil.get(playlistId) ?? 0) || this.running.has(playlistId);
   }
 
   /** URL for a movie, episode, M3U VOD item or catch-up programme. */
@@ -750,13 +828,13 @@ export class PlaylistService {
     }
   }
 
-  private async doRefresh(id: string): Promise<RefreshResult> {
+  private async doRefresh(id: string, stop: CancelToken): Promise<RefreshResult> {
     const db = await openUltraDb();
     const record = await db.get('playlists', id);
     if (!record) throw new AppError({ code: 'not-found', message: 'Playlist not found' });
     const refreshSpan = perf.span('refresh.total');
     const timer = log.time('playlist', 'refresh', { playlist: id, type: record.type });
-    await db.put('playlists', { ...record, lastAttempt: Date.now() });
+    await db.put('playlists', { ...record, lastAttempt: Date.now(), refreshRunning: true });
     const counts: Partial<Record<ContentKind, number>> = {};
     const partial: ContentKind[] = [];
     let account: AccountInfo | undefined = record.account;
@@ -781,6 +859,7 @@ export class PlaylistService {
         log.info('playlist', `${kind} saved`, { playlist: id, items: count, ...flatStats(stats) });
       };
       const write = async <K extends ContentKind>(kind: K, built: Built<K>) => {
+        stop.check();
         // Samsung: the database is too small for a big catalogue, so it goes to files, one per category.
         const files = catalogFiles();
         const stats = files
@@ -802,13 +881,18 @@ export class PlaylistService {
     } catch (e) {
       error = toErrorInfo(e);
     }
+    if (stop.cancelled) error = toErrorInfo(cancelledError());
+    this.stops.delete(id);
     const latest = (await db.get('playlists', id)) ?? record;
     const ok = !error;
     await db.put('playlists', {
       ...latest,
+      refreshRunning: false,
       lastSync: ok ? Date.now() : latest.lastSync,
       lastError: error ?? (partial.length ? { code: 'http', message: `Some sections failed: ${partial.join(', ')}` } : undefined),
-      counts: ok ? { ...latest.counts, ...counts } : latest.counts,
+      // Sections this update saved are there even when it stopped or failed later: their counts too,
+      // or a later update that finds them unchanged would keep showing the old number.
+      counts: { ...latest.counts, ...counts },
       account,
     });
     this.hooks.changed(id, []);
@@ -831,7 +915,7 @@ export class PlaylistService {
     partial: ContentKind[],
     step: (weight: number) => void,
   ): Promise<AccountInfo> {
-    const api = this.xtream(secret, userAgent);
+    const api = this.xtream(secret, userAgent, this.stops.get(id));
     const db = await openUltraDb();
     const limit = createLimiter(3);
     const fetched = (weight: number, action: string) => {
@@ -958,12 +1042,15 @@ export class PlaylistService {
     const writer = pipeWriter(files, data);
     const span = perf.span(`refresh.files.${kind}`);
     // Only native HTTP reaches this provider (the Mac app): download here, process there.
-    const api = this.xtream(secret, userAgent);
+    const api = this.xtream(secret, userAgent, this.stops.get(id));
     const listAction = kind === 'vod' ? 'get_vod_streams' : 'get_series';
     const itemsText = usesNativeHttp(api.url()) ? await api.rawList(listAction) : undefined;
     const worker = start();
+    let stopListening: () => void = () => undefined;
     try {
       const result = await new Promise<{ encoded: EncodedSection; hash?: string; ms: Record<string, number> } | null>((resolve, reject) => {
+        const stop = this.stops.get(id);
+        if (stop) stopListening = stop.onCancel(() => reject(cancelledError()));
         worker.onmessage = (e) => {
           const m = e.data as SectionMessage;
           if (m.type === 'downloaded') step(W.list);
@@ -1011,6 +1098,7 @@ export class PlaylistService {
       await files.removeDir(dir).catch(() => undefined);
       throw e;
     } finally {
+      stopListening();
       worker.terminate();
     }
   }
@@ -1027,6 +1115,7 @@ export class PlaylistService {
     await getTextStream(secret.m3uUrl!, (chunk) => parser.push(chunk), {
       headers: headersFor(userAgent),
       timeoutMs: 120_000,
+      cancel: this.stops.get(id),
     });
     parser.end();
     step(W.list * 3);
@@ -1047,10 +1136,10 @@ export class PlaylistService {
     await write('series', built.series);
   }
 
-  private xtream(secret: PlaylistSecret, userAgent?: string): XtreamApi {
+  private xtream(secret: PlaylistSecret, userAgent?: string, cancel?: CancelToken): XtreamApi {
     return new XtreamApi(
       { server: secret.server!, username: secret.username!, password: secret.password! },
-      { headers: headersFor(userAgent) },
+      cancel ? { headers: headersFor(userAgent), cancel } : { headers: headersFor(userAgent) },
     );
   }
 

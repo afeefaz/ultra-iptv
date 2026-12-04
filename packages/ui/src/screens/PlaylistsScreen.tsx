@@ -5,7 +5,7 @@ import { BackButton } from '../components/BackButton';
 import { FocusButton } from '../components/FocusButton';
 import { RemoteQrPanel } from '../components/RemoteQrPanel';
 import { catalog } from '../data/catalog';
-import { activePlaylist, playlists, refreshing, refreshPlaylist, reloadPlaylists, setActivePlaylist } from '../data/playlists';
+import { activePlaylist, playlists, refreshing, refreshPlaylist, reloadPlaylists, setActivePlaylist, stopRefresh } from '../data/playlists';
 import { publishDeleted } from '../data/remoteAccess';
 import { FocusZone } from '../focus';
 import { countsText, errorText, expiryText, statusText } from '../format';
@@ -84,8 +84,12 @@ export function PlaylistsScreen(): JSX.Element {
                           {t('playlists.use')}
                         </FocusButton>
                       </Show>
-                      <FocusButton id={`pl-refresh-${p.id}`} autofocus={i() === 0 && isActive()} onSelect={() => void refreshPlaylist(p.id)}>
-                        {t('playlists.refresh')}
+                      <FocusButton
+                        id={`pl-refresh-${p.id}`}
+                        autofocus={i() === 0 && isActive()}
+                        onSelect={() => (busy() ? stopRefresh(p.id) : void refreshPlaylist(p.id))}
+                      >
+                        {t(busy() ? 'playlists.stop' : 'playlists.refresh')}
                       </FocusButton>
                       <FocusButton id={`pl-edit-${p.id}`} onSelect={() => navigate({ name: 'playlist-form', id: p.id })}>
                         {t('playlists.edit')}

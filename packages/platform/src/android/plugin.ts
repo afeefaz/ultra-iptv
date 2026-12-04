@@ -1,5 +1,5 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import type { ScreenOrientation } from '../types';
+import type { ScreenOrientation, StorageInfo } from '../types';
 
 /** Native side: apps/android/android/app/src/main/java/com/ultraiptv/player/UltraPlayerPlugin.java */
 export interface NativeTrack {
@@ -70,6 +70,7 @@ export interface UltraFilesPlugin {
   read(options: { path: string }): Promise<{ text?: string }>;
   removeDir(options: { path: string }): Promise<void>;
   freeBytes(): Promise<{ bytes: number }>;
+  storageInfo(): Promise<StorageInfo>;
 }
 
 export const UltraFiles = registerPlugin<UltraFilesPlugin>('UltraFiles');

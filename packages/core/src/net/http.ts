@@ -89,6 +89,70 @@ async function sendFallback(url: string, init: RequestInit): Promise<Response> {
 export interface GetOptions {
   timeoutMs?: number;
   headers?: Record<string, string>;
+  /** Stop pressed: the request gives up at once. */
+  cancel?: CancelToken;
+}
+
+/** Stops a running update. Not AbortSignal: the worker also runs on Chrome 53 TVs, which lack it. */
+export class CancelToken {
+  private cancelledFlag = false;
+  private listeners: Array<() => void> = [];
+
+  get cancelled(): boolean {
+    return this.cancelledFlag;
+  }
+
+  cancel(): void {
+    if (this.cancelledFlag) return;
+    this.cancelledFlag = true;
+    const listeners = this.listeners;
+    this.listeners = [];
+    listeners.forEach((fn) => fn());
+  }
+
+  /** Calls `fn` on cancel (at once if already cancelled); returns a function that unregisters it. */
+  onCancel(fn: () => void): () => void {
+    if (this.cancelledFlag) {
+      fn();
+      return () => undefined;
+    }
+    this.listeners.push(fn);
+    return () => {
+      this.listeners = this.listeners.filter((l) => l !== fn);
+    };
+  }
+
+  /** Throws the Stop error if Stop was pressed: checked between the steps of an update. */
+  check(): void {
+    if (this.cancelledFlag) throw cancelledError();
+  }
+}
+
+export function cancelledError(): AppError {
+  return new AppError({ code: 'cancelled', message: 'Stopped' });
+}
+
+const DETAIL_CHARS = 200;
+
+/**
+ * What the server wrote with a refusal, readable: panels often say why ("Account expired",
+ * "Max connections reached"). Tags, scripts and spacing go; it's kept short.
+ */
+export function replyDetail(body: string): string | undefined {
+  const text = body
+    .slice(0, 4000)
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/(script|style)>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text) return undefined;
+  return text.length > DETAIL_CHARS ? text.slice(0, DETAIL_CHARS - 1) + '…' : text;
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -103,21 +167,34 @@ async function request(url: string, opts: GetOptions): Promise<Response> {
       reject(new AppError({ code: 'timeout', message: `No response after ${Math.round(timeoutMs / 1000)} s` }));
     }, timeoutMs);
   });
+  opts.cancel?.check();
+  let stopListening: () => void = () => undefined;
+  const stopped = new Promise<never>((_, reject) => {
+    if (opts.cancel)
+      stopListening = opts.cancel.onCancel(() => {
+        controller?.abort();
+        reject(cancelledError());
+      });
+  });
   try {
     const res = await Promise.race([
       send(url, { headers: opts.headers, signal: controller?.signal, credentials: 'omit', cache: 'no-store' }, timeoutMs),
       timeout,
+      stopped,
     ]);
     if (!res.ok) {
       const code = res.status === 401 || res.status === 403 ? 'auth' : 'http';
-      throw new AppError({ code, status: res.status, message: `HTTP ${res.status}` });
+      const detail = await res.text().then(replyDetail, () => undefined);
+      throw new AppError({ code, status: res.status, message: `HTTP ${res.status}`, ...(detail ? { detail } : {}) });
     }
     return res;
   } catch (e) {
     if (e instanceof AppError) throw e;
+    if (opts.cancel && opts.cancel.cancelled) throw cancelledError();
     throw new AppError(classifyFetchFailure(url));
   } finally {
     clearTimeout(timer);
+    stopListening();
   }
 }
 
@@ -173,6 +250,7 @@ export async function getText(url: string, opts: GetOptions = {}): Promise<strin
     // Tells us whether the provider compresses; most browsers hide this header cross-origin.
     perf.count(`net.encoding.${res.headers.get('content-encoding') ?? 'hidden'}`);
     const text = await res.text();
+    opts.cancel?.check();
     total.end({ status: res.status, chars: text.length });
     perf.count(`net.chars.${op}`, text.length);
     timer.end({ status: res.status, bytes: text.length });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { getJson, setFallbackFetch, setFetch } from './http';
+import { CancelToken, getJson, replyDetail, setFallbackFetch, setFetch } from './http';
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 
@@ -73,5 +73,46 @@ describe('fetch with a native fallback', () => {
     });
     expect(await getJson('http://a.test/x')).toEqual({ via: 'native' });
     expect(calls).toBe(2);
+  });
+});
+
+describe('a refused request', () => {
+  it("keeps the provider's own words with the status", async () => {
+    setFetch(async () => new Response('<html><head><style>p{}</style></head><body><h1>Account expired</h1>\n<p>Contact&nbsp;your seller</p></body></html>', { status: 513 }));
+    await expect(getJson('http://a.test/x')).rejects.toMatchObject({
+      info: { code: 'http', status: 513, message: 'HTTP 513', detail: 'Account expired Contact your seller' },
+    });
+  });
+
+  it('has no detail when the reply is empty', async () => {
+    setFetch(async () => new Response('', { status: 503 }));
+    const error = await getJson('http://a.test/x').catch((e: { info: Record<string, unknown> }) => e.info);
+    expect(error).toMatchObject({ status: 503 });
+    expect(error).not.toHaveProperty('detail');
+  });
+
+  it('shortens a long reply', () => {
+    const detail = replyDetail('x'.repeat(1000))!;
+    expect(detail.length).toBe(200);
+    expect(detail.endsWith('…')).toBe(true);
+  });
+});
+
+describe('Stop', () => {
+  it('gives up a request at once', async () => {
+    setFetch(() => new Promise<Response>(() => undefined));
+    const stop = new CancelToken();
+    const pending = getJson('http://a.test/x', { cancel: stop });
+    setTimeout(() => stop.cancel(), 5);
+    await expect(pending).rejects.toMatchObject({ info: { code: 'cancelled' } });
+  });
+
+  it('refuses to start once stopped', async () => {
+    let asked = 0;
+    setFetch(async () => (asked++, ok({})));
+    const stop = new CancelToken();
+    stop.cancel();
+    await expect(getJson('http://a.test/x', { cancel: stop })).rejects.toMatchObject({ info: { code: 'cancelled' } });
+    expect(asked).toBe(0);
   });
 });

@@ -1,6 +1,7 @@
 import type { ContentKind } from '@ultra/core';
 import { createSignal, For, onCleanup, Show, type JSX } from 'solid-js';
-import { loadProgress, playlists, playlistsLoaded, refreshing } from '../data/playlists';
+import { loadProgress, playlists, playlistsLoaded, refreshing, stopRefresh } from '../data/playlists';
+import { FocusButton } from './FocusButton';
 import { formatNumber, t } from '../i18n';
 import { Icon } from './Icon';
 
@@ -67,6 +68,14 @@ export function LoadingCard(props: { playlistId: string }): JSX.Element {
         </For>
       </div>
       <p class="hint">{t('loading.hint')}</p>
+      <Show when={refreshing()[props.playlistId]}>
+        <div class="button-row">
+          <FocusButton id="loading-stop" onSelect={() => stopRefresh(props.playlistId)}>
+            <Icon name="close" />
+            <span>{t('playlists.stop')}</span>
+          </FocusButton>
+        </div>
+      </Show>
     </div>
   );
 }

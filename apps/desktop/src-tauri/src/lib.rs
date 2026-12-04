@@ -53,6 +53,7 @@ fn handlers() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
             files::files_read,
             files::files_remove_dir,
             files::files_free_bytes,
+            files::files_storage_info,
             system::app_info,
             system::system_usage,
             system::measure_download,

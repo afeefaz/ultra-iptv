@@ -53,11 +53,37 @@ export function setActivePlaylist(id: string): void {
   }
   log.info('playlist', 'switched', { playlist: id });
   const record = playlists().filter((p) => p.id === id)[0];
-  if (record && isStale(record)) void refreshPlaylist(id);
+  if (record && shouldAutoRefresh(record)) void refreshPlaylist(id);
 }
 
-export function isStale(p: PlaylistRecord): boolean {
-  return !p.lastSync || Date.now() - p.lastSync > p.refreshHours * HOUR;
+export function isStale(p: PlaylistRecord, now = Date.now()): boolean {
+  return !p.lastSync || now - p.lastSync > p.refreshHours * HOUR;
+}
+
+/** After the provider's server refused or didn't answer, the app waits this long before asking again by itself. */
+export const SERVER_ERROR_PAUSE_MS = 30 * 60 * 1000;
+
+/**
+ * Whether the app may update a playlist by itself (when it opens, or on switching to it). Pressing
+ * Refresh always works. Not by itself: after Stop, after an update that never finished (the app
+ * was closed, maybe by the system for memory, so it would close again), or within 30 minutes of the server
+ * refusing or not answering, so a struggling provider isn't asked again and again.
+ */
+export function shouldAutoRefresh(p: PlaylistRecord, now = Date.now()): boolean {
+  if (!isStale(p, now)) return false;
+  const error = p.lastError;
+  if (!error) return true;
+  // Stopped, or closed while updating: only the Refresh button starts it again.
+  if (error.code === 'interrupted' || error.code === 'cancelled') return false;
+  const serverTrouble = (error.code === 'http' && (error.status ?? 0) >= 500) || error.code === 'timeout';
+  return !(serverTrouble && p.lastAttempt && now - p.lastAttempt < SERVER_ERROR_PAUSE_MS);
+}
+
+/** Stop pressed: what was already saved stays. */
+export function stopRefresh(id: string): void {
+  catalog()
+    .call('stopRefresh', id)
+    .catch((e: unknown) => log.warn('playlist', 'stop failed', { playlist: id, error: e }));
 }
 
 /** Background refresh (spec §6): cached data stays on screen while this runs. */
@@ -110,11 +136,11 @@ export function startPlaylists(): void {
       for (const p of order) await refreshPlaylist(p.id);
       return;
     }
-    if (!active || !isStale(active)) return;
+    if (!active || !shouldAutoRefresh(active)) return;
     // Launch comes first: what's stored is fine to show for a few more seconds.
     setTimeout(() => {
       const current = activePlaylist();
-      if (current && isStale(current)) void refreshPlaylist(current.id);
+      if (current && shouldAutoRefresh(current)) void refreshPlaylist(current.id);
     }, active.lastSync ? REFRESH_AFTER_LAUNCH_MS : 0);
   });
 }

@@ -46,7 +46,7 @@ export function errorText(e: unknown): string {
   const info = (e as { info?: ErrorInfo })?.info ?? (e as ErrorInfo);
   switch (info?.code) {
     case 'auth':
-      return t('error.auth');
+      return withDetail(t('error.auth'), info.detail);
     case 'cors':
       return t('error.cors');
     case 'network':
@@ -54,7 +54,11 @@ export function errorText(e: unknown): string {
     case 'timeout':
       return t('error.timeout');
     case 'http':
-      return t('error.http', { status: info.status ?? '?' });
+      return withDetail(t((info.status ?? 0) >= 500 ? 'error.server' : 'error.http', { status: info.status ?? '?' }), info.detail);
+    case 'cancelled':
+      return t('error.cancelled');
+    case 'interrupted':
+      return t('error.interrupted');
     case 'format':
       return t('error.format');
     case 'secure-storage':
@@ -66,6 +70,11 @@ export function errorText(e: unknown): string {
     default:
       return t('error.generic', { message: info?.message ?? String(e) });
   }
+}
+
+/** The provider's own words after ours, when it sent any. */
+function withDetail(text: string, detail: string | undefined): string {
+  return detail ? `${text} ${t('error.providerSaid', { detail })}` : text;
 }
 
 export function countsText(p: PlaylistRecord): string {
@@ -99,6 +108,8 @@ export function expiryText(p: PlaylistRecord, now = Date.now()): { text: string;
 
 export function statusText(p: PlaylistRecord, isRefreshing: boolean): string {
   if (isRefreshing) return t('status.refreshing');
+  if (p.lastError?.code === 'cancelled') return t('status.stopped');
+  if (p.lastError?.code === 'interrupted') return t('status.interrupted');
   if (p.lastError) return t('status.failed', { message: errorText(p.lastError) });
   return p.lastSync ? t('status.updated', { when: timeAgo(p.lastSync) }) : t('status.never');
 }

@@ -4191,6 +4191,10 @@ h3 {
   overflow-y: auto;
 }
 
+.debug-storage-title {
+  margin-top: 1.2rem;
+}
+
 .kv {
   display: flex;
   justify-content: space-between;

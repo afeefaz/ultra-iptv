@@ -47,6 +47,10 @@ export interface WorkerApi {
   deletePlaylist(id: string): Promise<void>;
   movePlaylist(id: string, delta: number): Promise<void>;
   refresh(id: string): Promise<RefreshResult>;
+  /** Stop pressed during an update. */
+  stopRefresh(id: string): Promise<void>;
+  /** Servers and logins, for the on-device debug screen only. */
+  debugLogins(): Promise<Array<{ server?: string; username?: string; password?: string; m3uUrl?: string }>>;
   toggleFavorite(fav: Omit<FavoriteRow, 'addedAt'>): Promise<boolean>;
   findTrailer(name: string, year: number | undefined, kind: 'vod' | 'series'): Promise<string | null>;
   search(playlistId: string, query: string, limitPerKind?: number): Promise<SearchResults>;

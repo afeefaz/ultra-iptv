@@ -14,8 +14,10 @@ let maxActive = 0;
 let failAction: string | null = null;
 const requested: string[] = [];
 
+const guideTimes: number[] = [];
 setFetch(async (url) => {
   requested.push(url);
+  if (url.indexOf('get_short_epg') >= 0) guideTimes.push(Date.now());
   active++;
   maxActive = Math.max(maxActive, active);
   await new Promise((r) => setTimeout(r, 5));
@@ -41,6 +43,7 @@ beforeEach(() => {
   maxActive = 0;
   failAction = null;
   requested.length = 0;
+  guideTimes.length = 0;
   events = [];
   service = new PlaylistService({
     changed: (id, kinds) => events.push(`changed:${id}:${kinds.join(',')}`),
@@ -50,6 +53,76 @@ beforeEach(() => {
 });
 
 const XTREAM = { name: 'Demo', type: 'xtream' as const, server: `${ORIGIN}/`, username: 'demo', password: 'demo' };
+
+describe('PlaylistService: going easy on the provider with guide requests', () => {
+  const guideRequests = () => requested.filter((u) => u.indexOf('get_short_epg') >= 0).length;
+
+  it('spaces guide requests out instead of sending a burst', async () => {
+    const rec = await service.save(XTREAM);
+    await service.refresh(rec.id);
+    await Promise.all(['1', '2', '3', '4'].map((id) => service.shortEpg(rec.id, id)));
+    expect(guideTimes).toHaveLength(4);
+    // Four requests, 400 ms apart at least: the last starts 1.2 s after the first.
+    expect(guideTimes[3] - guideTimes[0]).toBeGreaterThanOrEqual(1150);
+  });
+
+  it('stops asking for the guide at once when the provider refuses', async () => {
+    const rec = await service.save(XTREAM);
+    await service.refresh(rec.id);
+    failAction = 'get_short_epg';
+    await expect(service.shortEpg(rec.id, '1')).rejects.toMatchObject({ info: { status: 500 } });
+    const asked = guideRequests();
+    failAction = null;
+    await expect(service.shortEpg(rec.id, '2')).rejects.toMatchObject({ info: { code: 'cancelled' } });
+    expect(guideRequests()).toBe(asked);
+  });
+
+  it("doesn't ask for the guide while the playlist updates", async () => {
+    const rec = await service.save(XTREAM);
+    const running = service.refresh(rec.id);
+    await expect(service.shortEpg(rec.id, '1')).rejects.toMatchObject({ info: { code: 'cancelled' } });
+    await running;
+    expect(guideRequests()).toBe(0);
+  });
+});
+
+describe('PlaylistService: Stop and unfinished updates', () => {
+  it('stops an update when asked, keeping what was there', async () => {
+    const rec = await service.save(XTREAM);
+    const running = service.refresh(rec.id);
+    await new Promise((r) => setTimeout(r, 2));
+    service.stopRefresh(rec.id);
+    const result = await running;
+    expect(result).toMatchObject({ ok: false, error: { code: 'cancelled' } });
+    const stored = await (await openUltraDb()).get('playlists', rec.id);
+    expect(stored).toMatchObject({ refreshRunning: false, lastError: { code: 'cancelled' } });
+  });
+
+  it('keeps the counts of what was saved before Stop', async () => {
+    const rec = await service.save(XTREAM);
+    const running = service.refresh(rec.id);
+    while (!events.some((e) => e === 'progress:live:300')) await new Promise((r) => setTimeout(r, 1));
+    service.stopRefresh(rec.id);
+    await running;
+    const stored = await (await openUltraDb()).get('playlists', rec.id);
+    expect(stored?.counts?.live).toBe(300);
+    expect(await listItems(rec.id, 'live', null)).toHaveLength(300);
+  });
+
+  it("notes an update the last run never finished, so it isn't started again by itself", async () => {
+    const rec = await service.save(XTREAM);
+    const db = await openUltraDb();
+    await db.put('playlists', { ...(await db.get('playlists', rec.id))!, refreshRunning: true });
+    await service.init();
+    expect(await db.get('playlists', rec.id)).toMatchObject({ refreshRunning: false, lastError: { code: 'interrupted' } });
+  });
+
+  it('clears the mark when an update finishes', async () => {
+    const rec = await service.save(XTREAM);
+    await service.refresh(rec.id);
+    expect(await (await openUltraDb()).get('playlists', rec.id)).toMatchObject({ refreshRunning: false });
+  });
+});
 
 describe('PlaylistService (Xtream)', () => {
   it('tests credentials and rejects bad ones', async () => {
@@ -156,14 +229,14 @@ describe('PlaylistService (playback support)', () => {
     failAction = 'get_short_epg';
     await expect(service.shortEpg(rec.id, '1001')).rejects.toBeTruthy();
     const afterFirst = requested.length;
-    // Shown again: no second request for the same channel.
-    expect(await service.shortEpg(rec.id, '1001')).toEqual([]);
+    // Shown again: no second request for the same channel (and the screen will ask again later).
+    await expect(service.shortEpg(rec.id, '1001')).rejects.toMatchObject({ info: { code: 'cancelled' } });
     expect(requested.length).toBe(afterFirst);
     // Five more channels fail (six in a row): then nothing more is asked for a while.
     for (const id of ['1002', '1004', '1005', '1006', '1008']) await service.shortEpg(rec.id, id).catch(() => undefined);
     const paused = requested.length;
     failAction = null;
-    expect(await service.shortEpg(rec.id, '1009')).toEqual([]);
+    await expect(service.shortEpg(rec.id, '1009')).rejects.toMatchObject({ info: { code: 'cancelled' } });
     expect(requested.length).toBe(paused);
   });
 

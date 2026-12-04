@@ -37,7 +37,7 @@ export type { RemoteIdentity, TickResult } from './catalog/remote';
 export type { ApplyResult, FetchResult, LinkResult, PushResult, SyncStatus } from './catalog/sync';
 export { fillUrl } from './catalog/stream-creds';
 export { normalizeText } from './catalog/hash';
-export { AppError, setFallbackFetch, setFetch, toErrorInfo } from './net/http';
+export { AppError, CancelToken, replyDetail, setFallbackFetch, setFetch, toErrorInfo } from './net/http';
 export { catalogFiles, measure, memoryFiles, setCatalogFiles, setSectionWorkers, sliceLikeTv, type CatalogFileStore, type SectionWorkerLike } from './catalog/files';
 export { parseXtreamUrl } from './sources/xtream';
 export {

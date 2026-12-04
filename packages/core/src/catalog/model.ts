@@ -6,6 +6,8 @@ export interface ErrorInfo {
   code: ErrorCode;
   message: string;
   status?: number;
+  /** The start of the provider's own reply to a refused request, tags and spacing removed. */
+  detail?: string;
 }
 
 export type ErrorCode =
@@ -20,6 +22,10 @@ export type ErrorCode =
   | 'not-found'
   /** The device has no room left for the catalogue. */
   | 'storage'
+  /** The user pressed Stop. */
+  | 'cancelled'
+  /** The app closed (or was closed by the system) while updating. */
+  | 'interrupted'
   | 'internal';
 
 export interface AccountInfo {
@@ -51,6 +57,8 @@ export interface PlaylistRecord {
   lastSync?: number;
   lastAttempt?: number;
   lastError?: ErrorInfo;
+  /** Set while an update runs; still set at the next start means it never finished. */
+  refreshRunning?: boolean;
   counts?: Partial<Record<ContentKind, number>>;
   account?: AccountInfo;
 }

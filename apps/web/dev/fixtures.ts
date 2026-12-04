@@ -4,6 +4,7 @@
 //   Xtream: server http://localhost:<port>/__fixtures/xtream  user/pass  demo/demo · big/big · slow/slow
 //   M3U:    http://localhost:<port>/__fixtures/m3u/demo.m3u   (or big.m3u)
 //   GET /__fixtures/bump  renumbers every stream (tests that favourites survive a refresh)
+//   GET /__fixtures/refuse?on=1  the Xtream API refuses everything with a 513 and a message (on=0 ends it)
 //   Streams, EPG and outages: see media-server.ts (needs node scripts/make-test-media.mjs once)
 //
 // Like many real providers, the API and M3U allow cross-origin requests but streams don't: open the
@@ -14,6 +15,7 @@ import { handleMedia } from './media-server.ts';
 
 export function devFixtures(): Plugin {
   let generation = 0;
+  let refusing = false;
   return {
     name: 'ultra-dev-fixtures',
     apply: 'serve',
@@ -31,11 +33,17 @@ export function devFixtures(): Plugin {
           generation++;
           return send(200, 'application/json', JSON.stringify({ generation }));
         }
+        if (url.pathname === '/refuse') {
+          refusing = url.searchParams.get('on') === '1';
+          return send(200, 'application/json', JSON.stringify({ refusing }));
+        }
         if (handleMedia(url.pathname, url.searchParams, req, res)) return;
         const logo = /^\/logo\/(\d+)\.svg$/.exec(url.pathname);
         if (logo) return send(200, 'image/svg+xml', mockLogoSvg(Number(logo[1])));
         if (url.pathname === '/xtream/player_api.php') {
           res.setHeader('Access-Control-Allow-Origin', '*');
+          // Like a panel's flood protection: an odd status, and a page saying why.
+          if (refusing) return send(513, 'text/html', '<html><body><h1>Too many requests</h1><p>This line is blocked for 10 minutes.</p></body></html>');
           const user = url.searchParams.get('username') ?? '';
           const body = JSON.stringify(
             mockXtream(

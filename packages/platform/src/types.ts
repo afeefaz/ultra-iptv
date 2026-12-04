@@ -99,6 +99,8 @@ export interface Platform {
   catalogFiles?: CatalogFiles;
   /** Device and app memory, for the optional readout next to the playlist. */
   systemUsage?: () => Promise<SystemUsage>;
+  /** Storage paths and space, for the debug screen. */
+  storageInfo?: () => Promise<StorageInfo>;
   /** Reads a URL natively without keeping the data (speed test). Others read it with `fetch`. */
   download?: (url: string, options: DownloadOptions) => Promise<DownloadResult>;
   /** Hands a stream to another installed player app (Android). */
@@ -146,6 +148,19 @@ export interface AppUpdater {
 }
 
 /** All in bytes. A field is missing when this device can't report it. */
+/** Where the app keeps its data and how full the device is, for the debug screen. */
+export interface StorageInfo {
+  /** The folder of the app's own files (the catalogue). */
+  path?: string;
+  /** The device's storage that folder is on. */
+  totalBytes?: number;
+  freeBytes?: number;
+  /** Everything the app keeps: its folder, databases and caches. */
+  appBytes?: number;
+  /** The catalogue files alone. */
+  catalogBytes?: number;
+}
+
 export interface SystemUsage {
   ramUsed?: number;
   ramTotal?: number;

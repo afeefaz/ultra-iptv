@@ -24,14 +24,17 @@ Every line the app prints starts with `[UltraIPTV]`, then the level and area:
 [UltraIPTV] warn  player reconnect attempt=2 delayMs=1000
 ```
 
-- **Credentials** always show as `***`.
-- **Provider hosts** appear as `host-<hash>`. The hash is the same for a given host on a given device. Only the device's own debug screen can show the real host next to its hash.
+- **What's stored, and printed to the console or logcat:** credentials as `***`, provider hosts as `host-<hash>` (the same hash for a host on one device).
+- **The debug screen and its Export show the real server, username and password** in their place, read from the device's own playlists when shown (`debug/reveal.ts`), so a log can be checked against the provider exactly. An exported file therefore contains the login: send it only to someone you trust. (The owner's choice, December 2026.)
+- **Reading a device's log from the Mac** (DevTools, `adb`): read the stored entries (IndexedDB `ultraiptv-logs`), which stay hidden, never the debug screen's text.
 - **Other output:** messages from the operating system or TV firmware (not ours) may still contain stream URLs. Filter on `[UltraIPTV]` or our tags to avoid them.
 
 ## The hidden debug screen (all platforms)
 
 - **Open it:** Settings → System → About → press **OK on the version number 5 times**. On the web, add `?debug=1` to the URL.
 - **What you can do:** filter by level, area and text; pause; change the log level (`debug` persists until turned off); clear the buffer; **Export**.
+- **Device and Storage** (the side panel): model, system, processors, memory, network, time zone; the app's data folder, the device's free and total space, the app's size and its catalogue files, the web databases' size and allowance, and the log's size (`Platform.storageInfo`).
+- **How much it keeps:** the last 5,000 entries or 2 MB, whichever comes first; the oldest go first. A phone in normal use fills about 0.36 MB a month.
 - **Where Export goes** on each platform is described in the sections below.
 
 ---

@@ -1,4 +1,4 @@
-import type { CatalogFiles } from '../types';
+import type { CatalogFiles, StorageInfo } from '../types';
 import { tizenGlobals } from './api';
 
 /** Everything the catalogue keeps on disk lives under here, in the app's private folder. */
@@ -115,18 +115,23 @@ export function tizenCatalogFiles(): CatalogFiles | undefined {
         );
       });
     },
-    freeBytes: () =>
-      new Promise((resolve) => {
-        const info = tizenGlobals().tizen?.systeminfo;
-        if (!info || !info.getPropertyValue) return resolve(undefined);
-        info.getPropertyValue(
-          'STORAGE',
-          (s) => {
-            const internal = s.units.filter((u) => u.type === 'INTERNAL')[0] ?? s.units[0];
-            resolve(internal ? internal.availableCapacity : undefined);
-          },
-          () => resolve(undefined),
-        );
-      }),
+    freeBytes: () => tizenStorage().then((s) => s.freeBytes),
   };
 }
+
+/** The TV's internal storage, and where the catalogue lives in it (a virtual path of the web app). */
+export function tizenStorage(): Promise<StorageInfo> {
+  return new Promise((resolve) => {
+    const info = tizenGlobals().tizen?.systeminfo;
+    if (!info || !info.getPropertyValue) return resolve({ path: ROOT });
+    info.getPropertyValue(
+      'STORAGE',
+      (s) => {
+        const internal = s.units.filter((u) => u.type === 'INTERNAL')[0] ?? s.units[0];
+        resolve({ path: ROOT, totalBytes: internal?.capacity, freeBytes: internal?.availableCapacity });
+      },
+      () => resolve({ path: ROOT }),
+    );
+  });
+}
+

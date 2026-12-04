@@ -57,6 +57,7 @@ export const androidPlatform: Platform = {
     });
     return { status: res.status, body: typeof res.data === 'string' ? res.data : JSON.stringify(res.data) };
   },
+  storageInfo: () => UltraFiles.storageInfo(),
   async systemUsage() {
     const usage = await UltraPlayer.systemUsage();
     // The native figure is the app's main process; the page's memory lives in a separate one.
