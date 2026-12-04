@@ -72,9 +72,9 @@ export function setDefaultCatSort(sort: CategorySort): void {
 
 /** Movies and series open as a full page, or inside the grid area with the categories kept. */
 export type DetailMode = 'page' | 'inline';
-export const [detailMode, setDetailMode] = persisted<DetailMode>('vod.detailMode', 'page');
+export const [detailMode, setDetailMode] = persisted<DetailMode>('vod.detailMode', 'inline');
 /** Next to categories: choosing another category keeps the open title (or closes it). */
-export const [keepTitleOpen, setKeepTitleOpen] = persisted<boolean>('vod.keepTitleOpen', true);
+export const [keepTitleOpen, setKeepTitleOpen] = persisted<boolean>('vod.keepTitleOpen', false);
 
 export const MIN_SEEK_SECONDS = 10;
 export const MAX_SEEK_SECONDS = 30;
@@ -110,9 +110,14 @@ export const [topBarSections, setTopBarSections] = persisted<boolean>('display.t
 /** When an episode ends, count down and play the next one. */
 export const [autoPlayNext, setAutoPlayNext] = persisted<boolean>('playback.autoPlayNext', true);
 
-/** Programme names on every channel row (a guide request per row), or only the selected channel. */
-export const [guideOnEveryRow, setGuideOnEveryRow] = persisted<boolean>('live.guideOnEveryRow', true);
-export const [liveGroupPicker, setLiveGroupPicker] = persisted<boolean>('live.groupPicker', true);
+/**
+ * Programme names on every channel row (a guide request per row), or only the selected channel.
+ * Only the selected one by default: one request at a time is gentle on providers that block
+ * an address after too many requests. Saved only when someone picks, so the default reaches
+ * everyone who never chose.
+ */
+export const [guideOnEveryRow, setGuideOnEveryRow] = persisted<boolean>('live.guideOnEveryRow', false);
+export const [liveGroupPicker, setLiveGroupPicker] = persisted<boolean>('live.groupPicker', false);
 /** The Recent category in Live TV. Home has its own Recently watched row. */
 export const [liveShowRecent, setLiveShowRecent] = persisted<boolean>('live.showRecent', false);
 
@@ -169,5 +174,6 @@ export const [showSystemUsage, setShowSystemUsage] = persisted<boolean>('display
 /** Home sections the user can hide; "Explore library" always shows. */
 export type HomeSection = 'hero' | 'continue' | 'favorites' | 'recent';
 export const HOME_SECTIONS: HomeSection[] = ['hero', 'continue', 'favorites', 'recent'];
-export const [hiddenHomeSections, setHiddenHomeSections] = persisted<HomeSection[]>('home.hidden', []);
+// A plain Home by default: the libraries, with every extra section to turn on in Settings.
+export const [hiddenHomeSections, setHiddenHomeSections] = persisted<HomeSection[]>('home.hidden', HOME_SECTIONS.slice());
 export const homeShows = (section: HomeSection): boolean => hiddenHomeSections().indexOf(section) < 0;

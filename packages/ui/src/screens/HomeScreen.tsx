@@ -8,7 +8,7 @@ import { catalog } from '../data/catalog';
 import { formatClock, useNowNext } from '../data/epg';
 import { itemFromProgress, progressRatio, useProgress, watch } from '../data/media';
 import { recentVersion } from '../data/playback';
-import { activePlaylist, playlistsLoaded, refreshing, refreshPlaylist, versionOf } from '../data/playlists';
+import { activePlaylist, playlistsLoaded, refreshing, refreshPlaylist, stopRefresh, versionOf } from '../data/playlists';
 import { guideOnEveryRow, homeShows } from '../data/settings';
 import { FocusZone } from '../focus';
 import { expiryText, formatLeft, statusText } from '../format';
@@ -98,14 +98,19 @@ export function HomeScreen(): JSX.Element {
                     )}
                   </Show>
                   <span classList={{ 'text-error': !!p().lastError && !refreshing()[p().id] }}>{statusText(p(), !!refreshing()[p().id])}</span>
-                  <FocusButton id="home-refresh" class="chip-button" onSelect={() => void refreshPlaylist(p().id)}>
-                    <Icon name="sync" />
-                    <span>{t('playlists.refresh')}</span>
+                  {/* One button that turns into Stop while updating, so the remote's focus stays put. */}
+                  <FocusButton
+                    id="home-refresh"
+                    class="chip-button"
+                    onSelect={() => (refreshing()[p().id] ? stopRefresh(p().id) : void refreshPlaylist(p().id))}
+                  >
+                    <Icon name={refreshing()[p().id] ? 'close' : 'sync'} />
+                    <span>{t(refreshing()[p().id] ? 'playlists.stop' : 'playlists.refresh')}</span>
                   </FocusButton>
                 </div>
               </div>
               <div class="library">
-                <LibraryCard id="home-lib-live" icon="live" tone="" title={t('home.libLive')} sub={t('home.libLiveSub', { n: formatNumber(p().counts?.live ?? 0) })} onSelect={() => openRoot({ name: 'live' })} />
+                <LibraryCard id="home-lib-live" autofocus={!homeShows('hero')} icon="live" tone="" title={t('home.libLive')} sub={t('home.libLiveSub', { n: formatNumber(p().counts?.live ?? 0) })} onSelect={() => openRoot({ name: 'live' })} />
                 <LibraryCard id="home-lib-movies" icon="movie" tone="cyan" title={t('home.libMovies')} sub={t('home.libMoviesSub', { n: formatNumber(p().counts?.vod ?? 0) })} onSelect={() => openRoot({ name: 'movies' })} />
                 <LibraryCard id="home-lib-series" icon="series" tone="grey" title={t('home.libSeries')} sub={t('home.libSeriesSub', { n: formatNumber(p().counts?.series ?? 0) })} onSelect={() => openRoot({ name: 'series' })} />
               </div>
@@ -309,9 +314,9 @@ function ChannelCard(props: { id: string; channel: ChannelRow }): JSX.Element {
   );
 }
 
-function LibraryCard(props: { id: string; icon: 'live' | 'movie' | 'series'; tone: string; title: string; sub: string; onSelect: () => void }): JSX.Element {
+function LibraryCard(props: { id: string; icon: 'live' | 'movie' | 'series'; tone: string; title: string; sub: string; autofocus?: boolean; onSelect: () => void }): JSX.Element {
   return (
-    <FocusButton id={props.id} class="library-card" onSelect={props.onSelect}>
+    <FocusButton id={props.id} class="library-card" autofocus={props.autofocus} onSelect={props.onSelect}>
       <div class="library-card-head">
         <span class={`library-icon ${props.tone}`}>
           <Icon name={props.icon} />
