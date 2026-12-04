@@ -1,15 +1,23 @@
 {
-  "versionCode": 9012,
-  "versionName": "0.9.12",
-  "url": "https://github.com/afeefaz/ultra-iptv/releases/download/v0.9.12/UltraIPTV-windows-setup.exe",
-  "sha256": "491e5f101c277acac9e5ef6b3b44e576d33fa84d965858979e9b8c84c691c64c",
-  "size": 35780390,
+  "versionCode": 10000,
+  "versionName": "0.10.0",
+  "url": "https://github.com/afeefaz/ultra-iptv/releases/download/v0.10.0/UltraIPTV-windows-setup.exe",
+  "sha256": "50cd5e8643455dbaf8ef61ae2645faff80fa3376c172fca4fd5285b71eaa1d93",
+  "size": 35778065,
   "notes": {
     "en": [
-      "Phones and touch screens: a double tap to jump forward or back in a movie or episode no longer brings up the controls; only the jump shows."
+      "When a provider refuses an update, the app now shows what the provider said, and waits 30 minutes before trying again by itself.",
+      "Stop: while a playlist updates, Refresh becomes Stop. After a stopped or unfinished update, the app waits for you to press Refresh.",
+      "Gentler on providers: programme names are asked for the selected channel only, and guide requests are spaced out and pause when a provider refuses.",
+      "New defaults: movies and series open next to the categories, and Home shows just your libraries. Turn Home sections back on in Settings → Browsing.",
+      "Debug page (Settings → System → About, press the version 5 times): device details, storage space, and the full server and login in the log."
     ],
     "ar": [
-      "الهواتف والشاشات اللمسية: لم يعد النقر المزدوج للتقديم أو الترجيع في الفيلم أو الحلقة يُظهر أزرار التحكم؛ يظهر مقدار القفز فقط."
+      "عندما يرفض المزوّد التحديث، يعرض التطبيق الآن ما قاله المزوّد، وينتظر 30 دقيقة قبل المحاولة مجددًا تلقائيًا.",
+      "إيقاف: أثناء تحديث قائمة التشغيل يصبح زر «تحديث» زر «إيقاف». بعد تحديث متوقف أو غير مكتمل، ينتظر التطبيق أن تضغط «تحديث».",
+      "ألطف مع المزوّدين: تُطلب أسماء البرامج للقناة المحددة فقط، وتتباعد طلبات الدليل وتتوقف عندما يرفض المزوّد.",
+      "إعدادات افتراضية جديدة: تُفتح الأفلام والمسلسلات بجانب الفئات، وتعرض الشاشة الرئيسية مكتباتك فقط. أعد تشغيل أقسام الشاشة الرئيسية من الإعدادات ← التصفح.",
+      "صفحة التصحيح (الإعدادات ← النظام ← حول، اضغط على رقم الإصدار 5 مرات): تفاصيل الجهاز ومساحة التخزين، والخادم وبيانات الدخول كاملة في السجل."
     ]
   }
 }

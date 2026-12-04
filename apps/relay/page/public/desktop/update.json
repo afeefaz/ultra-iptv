@@ -1,15 +1,15 @@
 {
-  "version": "0.9.12",
-  "notes": "Phones and touch screens: a double tap to jump forward or back in a movie or episode no longer brings up the controls; only the jump shows.",
-  "pub_date": "2026-11-23T18:40:21.643Z",
+  "version": "0.10.0",
+  "notes": "When a provider refuses an update, the app now shows what the provider said, and waits 30 minutes before trying again by itself.\nStop: while a playlist updates, Refresh becomes Stop. After a stopped or unfinished update, the app waits for you to press Refresh.\nGentler on providers: programme names are asked for the selected channel only, and guide requests are spaced out and pause when a provider refuses.\nNew defaults: movies and series open next to the categories, and Home shows just your libraries. Turn Home sections back on in Settings → Browsing.\nDebug page (Settings → System → About, press the version 5 times): device details, storage space, and the full server and login in the log.",
+  "pub_date": "2026-12-04T11:27:58.945Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/afeefaz/ultra-iptv/releases/download/v0.9.12/UltraIPTV-mac.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMkJlbm1EeVBxV3h6bG5MdmFtTHdXVTdsenVvKzkyQngxRmZSdElBazVIQjArM1lVclhaKzljSGh2Z3hkK2NjdGNoUjROQVVUdWhvKzNWS3dvdHphOWIrdCtsZGROWUFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1NDU4NzQzCWZpbGU6VWx0cmEgSVBUVi5hcHAudGFyLmd6CXZlcnNpb246MC45LjEyCm50RVVwRDhCQjhYeEZPVG5aSDlpZ3R3TVRTcjMzRFFFSkQyWXhmT0VTVnZZdmNDVkpqYjJWZG1pSkVhNjNEKzU4NUU3OWFFOStHc1JhdWdheWJJMUJBPT0K"
+      "url": "https://github.com/afeefaz/ultra-iptv/releases/download/v0.10.0/UltraIPTV-mac.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMkJlbm1EeVBxV3pMZTNVMkVyUExqV3hoVlNtbXRiT21HQm5SeERVRmRIRTJ3bEdEbjNHejJEU1BXeUk3VGJqaW40SjYrRkFiSWZhdlNUR2dVQlpkSU9Ya3NsQUEyVWdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzgzMjI2CWZpbGU6VWx0cmEgSVBUVi5hcHAudGFyLmd6CXZlcnNpb246MC4xMC4wCnpXZzNua2pSMEphcVpOdFVjR2xzcWE4YW4wU3JUM0c0azIyRy9WenhXVTc2WktDTVhuMUV0WHZ6Z2RoRGFldWNNbElkNjdkYkpOaDhCbzgvNEVoVkRBPT0K"
     },
     "windows-x86_64": {
-      "url": "https://github.com/afeefaz/ultra-iptv/releases/download/v0.9.12/UltraIPTV-windows-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMkJlbm1EeVBxVzhJc1VqRjMweTdGWEgwM0s0N0hJOUxFai9YNlhOOWRvV1FiNFpPSUhzTk4wd1l4NkNiVi9RZzZEaTZ1cFp5eXNJa3Bwb1RlTXVVOXlCVjRWNHhyRGcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1NDU5MTQ5CWZpbGU6VWx0cmEgSVBUVl8wLjkuMTJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuOS4xMgprLzgvdzFmR2VKS3c4ZkRKT2lFbzZNcE56ZGs3d00vYkc4Q3NwOE0wYytaMm1makUwY3NzRlRkQzNnbms5eUVEWWlXR1NjMVdkZWFhdHRYaXFEakxEQT09Cg=="
+      "url": "https://github.com/afeefaz/ultra-iptv/releases/download/v0.10.0/UltraIPTV-windows-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMkJlbm1EeVBxVzY0T0Z5S2JiSkdGRzY0dkw3WDg3T2hSMmk2Z21DNFBHRml6ejIxZDd1NXV0Q3Jha1RZNUxXTk54aWFtYU1RMFpZaXVYNDNidVNUYkRMWjVLazZUelE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzgzNjAxCWZpbGU6VWx0cmEgSVBUVl8wLjEwLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTAuMApLaHFpS1ZEMDhvOHpVRlIyTExTQW4rMXh2c3A5cmdvNHROZDJUTWErVTYweFBJWUp4ckxXUlY4WnNqc0x2L1h3ZDFZWkZKWnhvQWdaTXd5QU9uQVNDQT09Cg=="
     }
   }
 }
