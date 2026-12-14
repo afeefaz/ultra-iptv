@@ -7,7 +7,7 @@
 // The libraries are media-kit's LGPL "video-full" macOS arm64 build (mpv 0.36.0, FFmpeg 6.0 with
 // every decoder, LGPL-3.0: https://github.com/media-kit/libmpv-darwin-build), checked against a
 // pinned SHA-256. The headers are mpv's own, from the same release. Windows: zhongfly's LGPL
-// x86_64 build (mpv 0.42, -Dgpl=false: https://github.com/zhongfly/mpv-winbuild), one DLL with
+// x86_64 build (mpv 0.42.0+, -Dgpl=false: https://github.com/zhongfly/mpv-winbuild), one DLL with
 // everything built in, also pinned by SHA-256. Build time only: the app
 // itself never downloads anything but its own updates.
 /* global fetch, Buffer */
@@ -28,8 +28,9 @@ const MPV_TAG = 'v0.36.0';
 const HEADERS = ['client.h', 'render.h', 'render_gl.h'];
 
 const WINDOWS = {
-  url: 'https://github.com/zhongfly/mpv-winbuild/releases/download/2026-11-13-fe753a7824/mpv-dev-lgpl-x86_64-20261113-git-fe753a7824.7z',
-  sha256: 'd4f9e4ae675685d1a35d926aac65573cc05e71ea7391c344a91f325f73e4386e',
+  // That project keeps only about a month of builds: when this 404s, pin a current one (and its hash).
+  url: 'https://github.com/zhongfly/mpv-winbuild/releases/download/2026-12-14-55de5f1627/mpv-dev-lgpl-x86_64-20261214-git-55de5f1627.7z',
+  sha256: 'cde3293c851a564f19edc8660b7141a0871dec32af848b43354fe679b1691ac1',
 };
 
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
