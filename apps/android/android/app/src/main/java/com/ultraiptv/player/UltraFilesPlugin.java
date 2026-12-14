@@ -1,5 +1,6 @@
 package com.ultraiptv.player;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -147,6 +148,22 @@ public class UltraFilesPlugin extends Plugin {
             File dir = resolve(call.getString("path"));
             if (dir.exists()) deleteTree(dir);
             call.resolve();
+        } catch (IOException e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    /** The names in a catalogue folder (none if it doesn't exist), so leftovers can be found. */
+    @PluginMethod
+    public void list(PluginCall call) {
+        try {
+            File dir = resolve(call.getString("path"));
+            JSArray names = new JSArray();
+            String[] found = dir.isDirectory() ? dir.list() : null;
+            if (found != null) for (String name : found) names.put(name);
+            JSObject result = new JSObject();
+            result.put("names", names);
+            call.resolve(result);
         } catch (IOException e) {
             call.reject(e.getMessage());
         }

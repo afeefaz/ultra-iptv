@@ -98,12 +98,14 @@ describe('applyHiddenRule', () => {
 });
 
 describe('auto mode', () => {
-  it('only groups when the pattern explains most of the list', () => {
-    const some = [...['AR| A', 'AR| B', 'AR| C', 'FR| A', 'FR| B', 'FR| C'].map((name) => ({ name })), ...Array.from({ length: 6 }, (_, i) => ({ name: `Other ${i}` }))];
-    expect(detectGroups(some)).not.toBeNull();
-    expect(detectGroups(some, AUTO_COVERAGE)).toBeNull();
-    const most = [...some.slice(0, 6), ...Array.from({ length: 2 }, (_, i) => ({ name: `Other ${i}` }))];
-    expect(detectGroups(most, AUTO_COVERAGE)).not.toBeNull();
+  it('only groups when the pattern explains at least half the list', () => {
+    const patterned = ['AR| A', 'AR| B', 'AR| C', 'FR| A', 'FR| B', 'FR| C'].map((name) => ({ name }));
+    const others = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `Other ${i}` }));
+    // 6 of 14 (43%): enough for On, not for Auto.
+    expect(detectGroups([...patterned, ...others(8)])).not.toBeNull();
+    expect(detectGroups([...patterned, ...others(8)], AUTO_COVERAGE)).toBeNull();
+    // 6 of 10 (60%), like a big provider's movies: Auto groups them.
+    expect(detectGroups([...patterned, ...others(4)], AUTO_COVERAGE)).not.toBeNull();
   });
 });
 
@@ -126,6 +128,20 @@ describe('filters', () => {
     expect(tagWords('Plain Movies - 2019 مثال')).toEqual(['PLAIN']);
     expect(tagWords('Sample Series [ مثال ]')).toEqual(['SAMPLE']);
     expect(tagWords('Acme Kids ⁴ᴷ ³⁸⁴⁰ᴾ')).toEqual(['ACME', 'KIDS']);
+  });
+
+  it('counts a word two categories share', () => {
+    const few = [{ id: '1', name: 'Alpha One' }, { id: '2', name: 'Alpha Two' }, { id: '3', name: 'Beta' }, { id: '4', name: 'Gamma' }, { id: '5', name: 'Delta' }];
+    expect(detectTags(few).map((t) => t.key)).toEqual(['ALPHA']);
+  });
+
+  it('shows at most 30, the most common first', () => {
+    // 40 different words (WORDAA, WORDBA…), each shared by 2 to 6 categories.
+    const word = (w: number) => `Word${String.fromCharCode(65 + (w % 26))}${String.fromCharCode(65 + Math.floor(w / 26))}`;
+    const many = Array.from({ length: 40 }, (_, w) => Array.from({ length: 2 + (w % 5) }, (_, i) => ({ id: `${w}-${i}`, name: `${word(w)} ${i}` }))).flat();
+    const tags = detectTags(many);
+    expect(tags).toHaveLength(30);
+    expect(tags[0].ids.length).toBeGreaterThanOrEqual(tags[29].ids.length);
   });
 
   it('needs enough categories, and not most of the list', () => {

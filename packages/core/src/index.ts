@@ -38,7 +38,7 @@ export type { ApplyResult, FetchResult, LinkResult, PushResult, SyncStatus } fro
 export { fillUrl } from './catalog/stream-creds';
 export { normalizeText } from './catalog/hash';
 export { AppError, CancelToken, replyDetail, setFallbackFetch, setFetch, toErrorInfo } from './net/http';
-export { catalogFiles, measure, memoryFiles, setCatalogFiles, setSectionWorkers, sliceLikeTv, type CatalogFileStore, type SectionWorkerLike } from './catalog/files';
+export { catalogFiles, measure, memoryFiles, oneListAtATime, setCatalogFiles, setOneListAtATime, setSectionWorkers, sliceLikeTv, type CatalogFileStore, type SectionWorkerLike } from './catalog/files';
 export { parseXtreamUrl } from './sources/xtream';
 export {
   fetchDownload,

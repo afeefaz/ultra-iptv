@@ -75,8 +75,8 @@ export async function runSectionJob(job: SectionJob, send: (m: SectionMessage) =
     const built = timed('build', () =>
       unsigned(() =>
         job.kind === 'vod'
-          ? buildXtreamVod(job.playlistId, cats, timed('parse', () => api.parseList<XtreamVodStream>(listAction, itemsText)))
-          : buildXtreamSeries(job.playlistId, cats, timed('parse', () => api.parseList<XtreamSeries>(listAction, itemsText))),
+          ? buildXtreamVod(job.playlistId, cats, api.mappedList<XtreamVodStream>(listAction, itemsText))
+          : buildXtreamSeries(job.playlistId, cats, api.mappedList<XtreamSeries>(listAction, itemsText)),
       ),
     );
     const t1 = Date.now();

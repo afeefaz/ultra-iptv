@@ -97,6 +97,9 @@ export function VirtualList<T>(props: VirtualListProps<T>): JSX.Element {
       else if (!press.repeat) return false; // a new press leaves upwards; holding the key stops here
     } else if (press.key === 'chDown') api.focusIndex(idx + page);
     else if (press.key === 'chUp') api.focusIndex(idx - page);
+    // Deep in a long list, Back first returns to the top (Up from there reaches the top bar);
+    // on the first screen it goes back as usual.
+    else if (press.key === 'back' && idx >= page) api.focusIndex(0);
     else return false;
     return true;
   });

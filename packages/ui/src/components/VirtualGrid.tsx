@@ -92,6 +92,9 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>): JSX.Element {
       else if (!press.repeat) return false; // a new press leaves upwards (sort button); holding the key stops here
     } else if (press.key === 'chDown') api.focusIndex(Math.min(n - 1, idx + page));
     else if (press.key === 'chUp') api.focusIndex(Math.max(idx % cols, idx - page));
+    // Deep in a long grid, Back first returns to the top (Up from there reaches the top bar);
+    // on the first screen it goes back as usual.
+    else if (press.key === 'back' && idx >= page) api.focusIndex(0);
     else return false;
     return true;
   });

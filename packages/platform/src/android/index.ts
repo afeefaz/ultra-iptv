@@ -40,6 +40,7 @@ export const androidPlatform: Platform = {
     readSlice: (path, offset, count) => UltraFiles.readSlice({ path, offset, count }).then((r) => (typeof r.text === 'string' ? r.text : null)),
     read: (path) => UltraFiles.read({ path }).then((r) => (typeof r.text === 'string' ? r.text : null)),
     removeDir: (path) => UltraFiles.removeDir({ path }),
+    list: (path) => UltraFiles.list({ path }).then((r) => r.names ?? []),
     freeBytes: () => UltraFiles.freeBytes().then((r) => r.bytes, () => undefined),
   },
   fileExport: {

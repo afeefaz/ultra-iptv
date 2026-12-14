@@ -30,8 +30,34 @@ export const folder = (playlistId: string, kind: ContentKind, gen: string) => `$
 export const NAMES_FILE = 'names.json';
 /** Every category's rows, one after another; the index says where each one is. */
 export const DATA_FILE = 'data.json';
-/** Text sent to the page per write: big enough that there are few, small enough for a TV's memory. */
+/**
+ * Text sent to the page per write or read: big enough that there are few, small enough for a TV.
+ * Also the most any single message carries: every hop to the app's files copies the text in one
+ * block, and one big Movies category can be tens of MB.
+ */
 const BATCH_CHARS = 4 * 1024 * 1024;
+
+/** Cuts text into pieces of at most BATCH_CHARS, never between the two halves of an emoji. */
+export function pieces(text: string, size = BATCH_CHARS): string[] {
+  if (text.length <= size) return [text];
+  const out: string[] = [];
+  let at = 0;
+  while (at < text.length) {
+    let end = Math.min(at + size, text.length);
+    const before = text.charCodeAt(end - 1);
+    if (end < text.length && before >= 0xd800 && before <= 0xdbff) end = end - 1 > at ? end - 1 : end + 1;
+    out.push(text.slice(at, end));
+    at = end;
+  }
+  return out;
+}
+
+/** A whole file, written in pieces (see BATCH_CHARS). */
+export async function writeInPieces(files: CatalogFileStore, path: string, text: string): Promise<void> {
+  const parts = pieces(text);
+  await files.write(path, parts[0]);
+  for (let i = 1; i < parts.length; i++) await files.append(path, parts[i], false);
+}
 
 /** Room the device keeps for everything else; the catalogue never takes the last of the space. */
 const RESERVE_BYTES = 300 * 1024 * 1024;
@@ -106,11 +132,14 @@ export async function encodeSection<K extends ContentKind>(
   const flush = async () => {
     if (!batch.length) return;
     const text = batch.join('');
-    const start = first;
     batch = [];
     batchChars = 0;
-    first = false;
-    await onBatch(text, start);
+    // One big category alone can be tens of MB: it goes over in pieces.
+    for (const part of pieces(text)) {
+      const start = first;
+      first = false;
+      await onBatch(part, start);
+    }
   };
   for (const c of built.categories) {
     const rows = byCategory.get(c.id);
@@ -208,6 +237,7 @@ export async function commitSection(
   await tx.done;
   switchSpan.end();
   if (previous && previous.gen !== gen) await files.removeDir(folder(playlistId, kind, previous.gen)).catch(() => undefined);
+  await removeLeftovers(files, playlistId, kind, gen);
   return {
     added: previous ? 0 : encoded.items,
     updated: previous ? encoded.items : 0,
@@ -237,13 +267,30 @@ export async function writeKindToFiles<K extends ContentKind>(
   try {
     encoded = await encodeSection(kind, built, favorites, (estimate) => checkRoom(files, estimate), (text, start) => writer.send(text, start));
     await writer.done();
-    await perf.timed(`files.namesWrite.${kind}`, () => files.write(`${dir}/${NAMES_FILE}`, encoded.namesText));
+    await perf.timed(`files.namesWrite.${kind}`, () => writeInPieces(files, `${dir}/${NAMES_FILE}`, encoded.namesText));
   } catch (e) {
     await writer.done().catch(() => undefined);
     await files.removeDir(dir).catch(() => undefined);
     throw e;
   }
   return commitSection(db, files, playlistId, kind, gen, encoded, previous);
+}
+
+/** Part of a file, read in pieces (see BATCH_CHARS): `count` code points from `byteOffset`, as readSlice. */
+export async function readInPieces(files: CatalogFileStore, path: string, byteOffset: number, count: number): Promise<string | null> {
+  if (count <= BATCH_CHARS) return files.readSlice(path, byteOffset, count);
+  const parts: string[] = [];
+  let at = byteOffset;
+  for (let done = 0; done < count; ) {
+    const part = await files.readSlice(path, at, Math.min(BATCH_CHARS, count - done));
+    if (part === null) return null;
+    const size = measure(part);
+    if (!size.points) return null;
+    parts.push(part);
+    at += size.bytes;
+    done += size.points;
+  }
+  return parts.join('');
 }
 
 export async function readFileIndex(db: IDBPDatabase<UltraDb>, playlistId: string, kind: ContentKind): Promise<FileIndex | undefined> {
@@ -283,7 +330,7 @@ export async function readCategoryFile<K extends ContentKind>(
     return cached as Array<KindRows[K]>;
   }
   const base = folder(playlistId, kind, index.gen);
-  const text = typeof where === 'string' ? await files.read(`${base}/${where}`) : await files.readSlice(`${base}/${DATA_FILE}`, where[0], where[1]);
+  const text = typeof where === 'string' ? await files.read(`${base}/${where}`) : await readInPieces(files, `${base}/${DATA_FILE}`, where[0], where[1]);
   if (text === null) return null;
   const rows = JSON.parse(text) as Array<KindRows[K]>;
   // Not stored per row (it's the same for all of them, and only the database needs the others).
@@ -374,6 +421,22 @@ export async function rowByIdFromFiles<K extends ContentKind>(
 }
 
 /** Every file of a playlist (deleting it). */
+/**
+ * Every other copy of a section goes once a new one is saved. An update that crashed or was stopped
+ * part-way left its half-written folder behind: on a TV that crashed on Movies each time, 1.9 GB.
+ */
+export async function removeLeftovers(files: CatalogFileStore, playlistId: string, kind: ContentKind, keepGen: string): Promise<void> {
+  if (!files.list) return;
+  const keep = folder(playlistId, kind, keepGen).slice(playlistId.length + 1);
+  try {
+    for (const name of await files.list(playlistId)) {
+      if (name.indexOf(`${kind}-`) === 0 && name !== keep) await files.removeDir(`${playlistId}/${name}`);
+    }
+  } catch {
+    // Only tidying: a failure here leaves the old copies, as before.
+  }
+}
+
 export function removePlaylistFiles(files: CatalogFileStore, playlistId: string): Promise<void> {
   return files.removeDir(playlistId);
 }

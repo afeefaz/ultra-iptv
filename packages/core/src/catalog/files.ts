@@ -12,6 +12,8 @@ export interface CatalogFileStore {
   /** Null when the file doesn't exist. */
   read(path: string): Promise<string | null>;
   removeDir(path: string): Promise<void>;
+  /** Names in a folder (none if missing). Optional: without it, leftovers of a crashed update stay. */
+  list?(path: string): Promise<string[]>;
   freeBytes(): Promise<number | undefined>;
 }
 
@@ -42,6 +44,11 @@ export function memoryFiles(): CatalogFileStore & { files: Map<string, string> }
     removeDir: async (path) => {
       for (const key of Array.from(files.keys())) if (key === path || key.indexOf(`${path}/`) === 0) files.delete(key);
     },
+    list: async (path) => {
+      const names = new Set<string>();
+      for (const key of Array.from(files.keys())) if (key.indexOf(`${path}/`) === 0) names.add(key.slice(path.length + 1).split('/')[0]);
+      return Array.from(names);
+    },
     freeBytes: async () => undefined,
   };
 }
@@ -54,8 +61,31 @@ export function measure(text: string): { bytes: number; points: number } {
   // The browser's own encoder and a pattern search: far faster than a loop over every character.
   // Plain ASCII: one byte and one point per character, nothing to count.
   if (!NON_ASCII.test(text)) return { bytes: text.length, points: text.length };
-  if (encoder) return { bytes: encoder.encode(text).length, points: text.length - (text.match(/[\ud800-\udbff][\udc00-\udfff]/g) ?? []).length };
+  if (encoder && typeof encoder.encodeInto === 'function') return { bytes: utf8Bytes(text, encoder), points: text.length - (text.match(/[\ud800-\udbff][\udc00-\udfff]/g) ?? []).length };
   return measureSlowly(text);
+}
+
+/** Pieces counted per encodeInto call; the buffer holds the most bytes one can take (3 per unit). */
+const COUNT_UNITS = 1 << 20;
+let countBuffer: Uint8Array | null = null;
+
+/**
+ * UTF-8 bytes, counted through one small reusable buffer. Encoding a whole category at once made a
+ * buffer as big as the category, outside the JavaScript heap: a big Movies category with Hebrew or
+ * Arabic names took tens of MB in one block, and on a 32-bit TV the page crashed when it couldn't.
+ */
+function utf8Bytes(text: string, enc: TextEncoder): number {
+  if (!countBuffer) countBuffer = new Uint8Array(COUNT_UNITS * 3);
+  let bytes = 0;
+  for (let at = 0; at < text.length; ) {
+    let end = Math.min(at + COUNT_UNITS, text.length);
+    // Never between the two halves of an emoji: each piece must encode on its own.
+    const last = text.charCodeAt(end - 1);
+    if (end < text.length && last >= 0xd800 && last <= 0xdbff) end = end - 1 > at ? end - 1 : end + 1;
+    bytes += enc.encodeInto(text.slice(at, end), countBuffer).written ?? 0;
+    at = end;
+  }
+  return bytes;
 }
 
 export function measureSlowly(text: string): { bytes: number; points: number } {
@@ -107,4 +137,19 @@ export function setSectionWorkers(start: (() => SectionWorkerLike) | null): void
 
 export function sectionWorkers(): (() => SectionWorkerLike) | null {
   return startSection;
+}
+
+let oneAtATime = false;
+
+/**
+ * A device with little room for the page (a 32-bit TV, where the page engine already reserves half
+ * of its 3 GB of address space when idle): each big list downloads only once the one before is
+ * saved, and all in one worker, so only one huge list is ever in memory.
+ */
+export function setOneListAtATime(on: boolean): void {
+  oneAtATime = on;
+}
+
+export function oneListAtATime(): boolean {
+  return oneAtATime;
 }

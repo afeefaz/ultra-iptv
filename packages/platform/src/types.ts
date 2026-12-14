@@ -68,6 +68,8 @@ export interface CatalogFiles {
   read(path: string): Promise<string | null>;
   /** Removes a folder and everything in it; nothing happens if it's missing. */
   removeDir(path: string): Promise<void>;
+  /** Names in a catalogue folder (none if missing), to find leftovers of a crashed update. */
+  list?(path: string): Promise<string[]>;
   /** Free space on the device, in bytes, when the platform can tell. */
   freeBytes(): Promise<number | undefined>;
 }

@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 // Catalogue worker (spec §3): fetches and parses playlists, diffs and writes IndexedDB, searches.
 // Built as a classic (non-module) worker without polyfills: keep to Chrome 53 built-ins here.
-import { log, logging, perf, setCatalogFiles, setSecretKeySource, setFallbackFetch, setSectionWorkers, toErrorInfo, type CatalogFileStore, type SectionWorkerLike } from '@ultra/core';
+import { log, logging, perf, setCatalogFiles, setOneListAtATime, setSecretKeySource, setFallbackFetch, setSectionWorkers, toErrorInfo, type CatalogFileStore, type SectionWorkerLike } from '@ultra/core';
 import { PlaylistService } from '@ultra/core/service';
 import type { FileOp, FileReplyMessage, FromWorker, HttpReplyMessage, Method, ToWorker, WorkerApi } from './protocol';
 
@@ -59,6 +59,7 @@ const pageFiles: CatalogFileStore = {
   append: (path, text, start) => fileCall('append', path, text, { start }).then(() => undefined),
   readSlice: (path, offset, count) => fileCall('readSlice', path, undefined, { offset, count }).then((r) => (r.text === undefined ? null : r.text)),
   removeDir: (path) => fileCall('removeDir', path).then(() => undefined),
+  list: (path) => fileCall('list', path).then((r) => r.names ?? []),
   freeBytes: () => fileCall('freeBytes', '').then((r) => r.bytes),
 };
 
@@ -67,7 +68,7 @@ let giveSecretKey: (key: Uint8Array | null) => void = () => undefined;
 setSecretKeySource(new Promise<Uint8Array | null>((resolve) => (giveSecretKey = resolve)));
 
 const api: WorkerApi = {
-  async init({ saltHex, keepHosts, logLevel, nativeHttp, catalogFiles, sectionWorkerUrl, sectionWorkerModule, secretKey }) {
+  async init({ saltHex, keepHosts, logLevel, nativeHttp, catalogFiles, sectionWorkerUrl, sectionWorkerModule, oneListAtATime, secretKey }) {
     giveSecretKey(secretKey && secretKey.length === 32 ? new Uint8Array(secretKey) : null);
     logging.configureWorker(saltHex, keepHosts);
     log.setLevel(logLevel);
@@ -77,7 +78,8 @@ const api: WorkerApi = {
     // Older engines can't start a worker from a worker: then everything stays in this one.
     // The page knows where the section worker's script is (the build names it); it says so in init.
     const url = sectionWorkerUrl;
-    setSectionWorkers(catalogFiles && url && typeof Worker !== 'undefined' ? () => (sectionWorkerModule ? new Worker(url, { type: 'module' }) : new Worker(url)) as unknown as SectionWorkerLike : null);
+    setOneListAtATime(!!catalogFiles && !!oneListAtATime);
+    setSectionWorkers(catalogFiles && url && !oneListAtATime && typeof Worker !== 'undefined' ? () => (sectionWorkerModule ? new Worker(url, { type: 'module' }) : new Worker(url)) as unknown as SectionWorkerLike : null);
     await service.init();
   },
   async setLogLevel(level) {

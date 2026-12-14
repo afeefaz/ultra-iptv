@@ -37,7 +37,7 @@ import type {
 export interface WorkerApi {
   /** `nativeHttp`: send network requests to the main thread (platform native HTTP) instead of `fetch`. */
   /** `catalogFiles`: the page can keep the catalogue in files (Samsung), outside the small web database. */
-  init(args: { saltHex: string; keepHosts: string[]; logLevel: LogLevel; nativeHttp?: boolean; catalogFiles?: boolean; sectionWorkerUrl?: string; sectionWorkerModule?: boolean;
+  init(args: { saltHex: string; keepHosts: string[]; logLevel: LogLevel; nativeHttp?: boolean; catalogFiles?: boolean; sectionWorkerUrl?: string; sectionWorkerModule?: boolean; oneListAtATime?: boolean;
     /** The encryption key's bytes, where the platform keeps it itself (the Mac app); else IndexedDB's. */
     secretKey?: number[] }): Promise<void>;
   setLogLevel(level: LogLevel): Promise<void>;
@@ -110,13 +110,14 @@ export type WorkerEvent =
   | { event: 'file'; reqId: number; op: FileOp; path: string; text?: string; start?: boolean; offset?: number; count?: number };
 
 /** What the worker asks the main thread to do with the app's own files (Samsung's file API is only there). */
-export type FileOp = 'write' | 'append' | 'read' | 'readSlice' | 'removeDir' | 'freeBytes';
+export type FileOp = 'write' | 'append' | 'read' | 'readSlice' | 'removeDir' | 'list' | 'freeBytes';
 
 /** Main thread's answer to a `file` event. */
 export interface FileReplyMessage {
   fileReply: number;
   text?: string | null;
   bytes?: number;
+  names?: string[];
   error?: string;
 }
 

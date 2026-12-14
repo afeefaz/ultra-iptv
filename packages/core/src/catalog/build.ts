@@ -1,3 +1,4 @@
+import type { ListMap } from '../net/jsonArray';
 import type { M3uEntry } from '../sources/m3u';
 import {
   toNumber,
@@ -121,7 +122,7 @@ const timestamp = (v: unknown) => {
   return n && n > 0 ? n * 1000 : undefined;
 };
 
-export function buildXtreamLive(playlistId: string, cats: XtreamCategory[], streams: XtreamLiveStream[]): Built<'live'> {
+export function buildXtreamLive(playlistId: string, cats: XtreamCategory[], streams: ListMap<XtreamLiveStream>): Built<'live'> {
   const { order, names } = xtreamCategoryIndex(cats);
   const keys = new KeyMaker('live');
   const items = streams.map((s, i): ChannelRow => {
@@ -146,7 +147,7 @@ export function buildXtreamLive(playlistId: string, cats: XtreamCategory[], stre
   return { categories: finishCategories(playlistId, 'live', order, items), items };
 }
 
-export function buildXtreamVod(playlistId: string, cats: XtreamCategory[], streams: XtreamVodStream[]): Built<'vod'> {
+export function buildXtreamVod(playlistId: string, cats: XtreamCategory[], streams: ListMap<XtreamVodStream>): Built<'vod'> {
   const { order, names } = xtreamCategoryIndex(cats);
   const keys = new KeyMaker('vod');
   const items = streams.map((s): VodRow => {
@@ -169,7 +170,7 @@ export function buildXtreamVod(playlistId: string, cats: XtreamCategory[], strea
   return { categories: finishCategories(playlistId, 'vod', order, items), items };
 }
 
-export function buildXtreamSeries(playlistId: string, cats: XtreamCategory[], list: XtreamSeries[]): Built<'series'> {
+export function buildXtreamSeries(playlistId: string, cats: XtreamCategory[], list: ListMap<XtreamSeries>): Built<'series'> {
   const { order, names } = xtreamCategoryIndex(cats);
   const keys = new KeyMaker('series');
   const items = list.map((s): SeriesRow => {

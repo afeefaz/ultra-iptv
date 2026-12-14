@@ -1,5 +1,6 @@
 import type { AccountInfo } from '../catalog/model';
 import { AppError, getJson, getText, parseJson, type GetOptions } from '../net/http';
+import { mapJsonArray, type ListMap } from '../net/jsonArray';
 
 export interface XtreamCreds {
   server: string;
@@ -200,6 +201,13 @@ export class XtreamApi {
       if (Object.keys(res).length === 0) return [];
     }
     throw new AppError({ code: 'format', message: `Unexpected response for ${action}` });
+  }
+
+  /** A big list turned into rows a batch at a time (see mapJsonArray); anything but an array as parseList. */
+  mappedList<T>(action: string, text: string): ListMap<T> {
+    return {
+      map: <R>(fn: (item: T, index: number) => R): R[] => mapJsonArray<T, R>(text, fn) ?? this.parseList<T>(action, text).map(fn),
+    };
   }
 }
 

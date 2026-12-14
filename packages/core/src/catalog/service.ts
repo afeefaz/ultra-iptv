@@ -10,7 +10,7 @@ import { M3uParser, type M3uEntry } from '../sources/m3u';
 import { normalizeServer, parseXtreamUrl, XtreamApi, type XtreamCreds } from '../sources/xtream';
 import { buildM3u, buildXtreamLive, buildXtreamSeries, buildXtreamVod, unsigned, type Built } from './build';
 import { openUltraDb, playlistRange } from './db';
-import { catalogFiles, sectionWorkers, type SectionWorkerLike } from './files';
+import { catalogFiles, oneListAtATime, sectionWorkers, type SectionWorkerLike } from './files';
 import {
   checkRoom,
   commitSection,
@@ -23,6 +23,7 @@ import {
   readNames,
   removePlaylistFiles,
   rowByIdFromFiles,
+  writeInPieces,
   writeKindToFiles,
   type EncodedSection,
 } from './fileStore';
@@ -927,6 +928,8 @@ export class PlaylistService {
     // Catalogue in files (a TV with little memory): Live comes first and alone, and Movies and Series
     // download while it is processed; they are then processed one at a time.
     const inFiles = !!catalogFiles();
+    // A 32-bit TV: one big list in memory at a time (see setOneListAtATime), all in this worker.
+    const tight = inFiles && oneListAtATime();
     const after = (before: Promise<unknown>, weight: number, action: string) => {
       const p = before.then(
         () => fetched(weight, action),
@@ -944,12 +947,14 @@ export class PlaylistService {
     const lists: Partial<Record<ContentKind, Promise<string>>> = {};
     lists.live = fetched(W.list, 'get_live_streams');
     // With a second worker (TVs), Movies is downloaded and processed there, on another core.
-    const sections = inFiles ? sectionWorkers() : null;
-    if (!sections) lists.vod = inFiles ? after(lists.live, W.list, 'get_vod_streams') : fetched(W.list, 'get_vod_streams');
+    const sections = inFiles && !tight ? sectionWorkers() : null;
+    if (!sections && !tight) lists.vod = inFiles ? after(lists.live, W.list, 'get_vod_streams') : fetched(W.list, 'get_vod_streams');
     // Series starts with Movies: on its own it took longer to arrive than Movies takes to process.
-    lists.series = inFiles ? after(lists.live, W.list, 'get_series') : fetched(W.list, 'get_series');
+    if (!tight) lists.series = inFiles ? after(lists.live, W.list, 'get_series') : fetched(W.list, 'get_series');
+    const actions: Record<ContentKind, string> = { live: 'get_live_streams', vod: 'get_vod_streams', series: 'get_series' };
     const take = (kind: ContentKind): Promise<string> => {
-      const p = lists[kind] as Promise<string>;
+      // Tight: not downloaded yet, so it starts now, after the list before it was saved.
+      const p = (lists[kind] ?? fetched(W.list, actions[kind])) as Promise<string>;
       delete lists[kind];
       return p;
     };
@@ -958,19 +963,26 @@ export class PlaylistService {
     const apply = async <K extends ContentKind>(
       kind: K,
       cats: Promise<string>,
-      items: Promise<string>,
+      items: () => Promise<string>,
       build: (catsText: string, itemsText: string) => Built<K>,
     ) => {
-      const [catsText, itemsText] = [await cats, await items];
+      // Nothing here keeps the list's text once its rows are built (no promise of it either): on a
+      // 32-bit TV, the 76 MB of Movies text still held while its files were written left little room.
+      let catsText: string | null = await cats;
+      let itemsText: string | null = await items();
       const key = listHashKey(id, kind);
       const previous = await db.get('settings', key);
-      const make = () => perf.timedSync(`refresh.build.${kind}`, () => (inFiles ? unsigned(() => build(catsText, itemsText)) : build(catsText, itemsText)));
+      const make = () => {
+        const [c, i] = [catsText!, itemsText!];
+        catsText = itemsText = null;
+        return perf.timedSync(`refresh.build.${kind}`, () => (inFiles ? unsigned(() => build(c, i)) : build(c, i)));
+      };
       // A first load into files has nothing to compare with: no seconds spent on the check.
       if (inFiles && previous === undefined && !(await db.get('settings', fileIndexKey(id, kind)))) {
         await write(kind, make());
         return;
       }
-      const hash = perf.timedSync(`refresh.hash.${kind}`, () => `${LIST_HASH_VERSION}|${hash64(catsText)}|${hash64(itemsText)}`);
+      const hash = perf.timedSync(`refresh.hash.${kind}`, () => `${LIST_HASH_VERSION}|${hash64(catsText!)}|${hash64(itemsText!)}`);
       if (previous === hash) {
         perf.count(`refresh.unchanged.${kind}`);
         unchanged(kind);
@@ -987,8 +999,8 @@ export class PlaylistService {
       ? Promise.all([vodCats, lists.live.then(() => 0, () => 0)]).then(([catsText]) => this.remoteSection(id, 'vod', secret, userAgent, catsText, sections, finish, unchanged, step))
       : null;
     if (remoteVod) remoteVod.catch(() => undefined);
-    await apply('live', liveCats, take('live'), (c, i) =>
-      buildXtreamLive(id, api.parseList('get_live_categories', c), api.parseList('get_live_streams', i)),
+    await apply('live', liveCats, () => take('live'), (c, i) =>
+      buildXtreamLive(id, api.parseList('get_live_categories', c), api.mappedList('get_live_streams', i)),
     );
     const rest = async (kind: ContentKind, run: () => Promise<void>) => {
       try {
@@ -1000,11 +1012,11 @@ export class PlaylistService {
     };
     const doVod = () =>
       rest('vod', () =>
-        apply('vod', vodCats, take('vod'), (c, i) => buildXtreamVod(id, api.parseList('get_vod_categories', c), api.parseList('get_vod_streams', i))),
+        apply('vod', vodCats, () => take('vod'), (c, i) => buildXtreamVod(id, api.parseList('get_vod_categories', c), api.mappedList('get_vod_streams', i))),
       );
     const doSeries = () =>
       rest('series', () =>
-        apply('series', seriesCats, take('series'), (c, i) => buildXtreamSeries(id, api.parseList('get_series_categories', c), api.parseList('get_series', i))),
+        apply('series', seriesCats, () => take('series'), (c, i) => buildXtreamSeries(id, api.parseList('get_series_categories', c), api.mappedList('get_series', i))),
       );
     if (remoteVod) {
       // Movies in the section worker, Series here: two cores at once.
@@ -1087,7 +1099,7 @@ export class PlaylistService {
       }
       for (const name of Object.keys(result.ms)) perf.count(`section.${kind}.${name}Ms`, result.ms[name]);
       await writer.done();
-      await perf.timed(`files.namesWrite.${kind}`, () => files.write(`${dir}/${NAMES_FILE}`, result.encoded.namesText));
+      await perf.timed(`files.namesWrite.${kind}`, () => writeInPieces(files, `${dir}/${NAMES_FILE}`, result.encoded.namesText));
       const stats = await commitSection(db, files, id, kind, gen, result.encoded, previous);
       if (result.hash) await db.put('settings', result.hash, key);
       span.end({ items: result.encoded.items });

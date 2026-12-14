@@ -27,10 +27,11 @@ export function catalog(): WorkerClient {
     if (location.hostname) keepHosts.push(location.hostname);
     const keyReady: Promise<Uint8Array | null> = platform?.secretKey ? platform.secretKey().catch(() => null) : Promise.resolve(null);
     const worker = client;
-    const sectionUrl = files ? sectionWorkerUrl() : Promise.resolve(undefined);
+    const tight = !!files && littleRoom();
+    const sectionUrl = files && !tight ? sectionWorkerUrl() : Promise.resolve(undefined);
     void Promise.all([keyReady, sectionUrl])
       .then(([key, sectionWorker]) =>
-        worker.call('init', { saltHex: logging.saltHex, keepHosts, logLevel: log.level, nativeHttp: !!http, catalogFiles: !!files, sectionWorkerUrl: sectionWorker,
+        worker.call('init', { saltHex: logging.saltHex, keepHosts, logLevel: log.level, nativeHttp: !!http, catalogFiles: !!files, sectionWorkerUrl: sectionWorker, oneListAtATime: tight,
           // The dev server serves workers as modules; builds make classic scripts.
           sectionWorkerModule: import.meta.env.DEV,
           secretKey: key ? Array.prototype.slice.call(key) : undefined }),
@@ -40,6 +41,15 @@ export function catalog(): WorkerClient {
       });
   }
   return client;
+}
+
+/**
+ * A 32-bit device (a weak TV) or one with under 2 GB: the page engine has little room, so a huge
+ * catalogue is saved one list at a time, without the second worker (see setOneListAtATime).
+ */
+export function littleRoom(nav: { platform?: string; deviceMemory?: number } = navigator as never): boolean {
+  if (/armv7|armv8l|arm(?!64)|i[3-6]86/i.test(nav.platform ?? '')) return true;
+  return typeof nav.deviceMemory === 'number' && nav.deviceMemory < 2;
 }
 
 /**

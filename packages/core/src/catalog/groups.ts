@@ -52,8 +52,11 @@ export const groupKey = (name: string): string | null => {
   return label ? toKey(label) : null;
 };
 
-/** Auto mode needs the pattern to explain most of the list, so a coincidence doesn't regroup it. */
-export const AUTO_COVERAGE = 0.7;
+/**
+ * Auto mode needs the pattern to explain at least half the list, so a coincidence doesn't regroup
+ * it. (70% left out a big provider's movies, where 60% of the names start with a language.)
+ */
+export const AUTO_COVERAGE = 0.5;
 
 /** Null when the names don't follow a pattern. Groups stay in the order they first appear. */
 export function detectGroups<T extends { name: string }>(items: T[], minCoverage = MIN_COVERAGE): GroupedCategories<T> | null {
@@ -112,9 +115,10 @@ export function applyHiddenRule(categories: Array<{ id: string; name: string }>,
 // ---- Filters: words that many category names share, whatever their group ----
 
 /** A word is a filter once this many categories have it, and only if it isn't most of the list. */
-const MIN_TAG_CATEGORIES = 4;
+const MIN_TAG_CATEGORIES = 2;
 const MAX_TAG_SHARE = 0.5;
-const MAX_TAGS = 12;
+/** The most common first: a big provider has dozens of candidates (NETFLIX, HBO, KIDS…). */
+const MAX_TAGS = 30;
 const MIN_TAG_LENGTH = 3;
 
 /** Quality and format marks, and words too general to say anything about a category. */

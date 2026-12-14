@@ -113,6 +113,8 @@ Budgets and how to run the tests are in `docs/performance.md`.
 - **Don't re-read what's in memory.** Returning from a player or page must not touch the database.
 - **Don't repaint everything.** No signal should make a whole list re-render.
 - **Measure before and after** any optimisation, on the slowest real device.
+- **No block the size of a whole list.** On a 32-bit TV the page engine has little address space left, and failing to get one large block crashes it outright, even with memory free. Catalogues reach 190,000 movies. So text goes to and from files in pieces of at most 4 MB (`pieces`, `writeInPieces`, `readInPieces` in `fileStore.ts`), sizes are counted through a small buffer (`measure`), and big JSON lists are parsed in batches (`mapJsonArray`). `TextEncoder.encode` and `ArrayBuffer`s are outside the JavaScript heap, so heap readings don't show them.
+- **Weak devices save one list at a time.** `littleRoom()` (32-bit, or under 2 GB) turns off the second worker and downloads each big list only after the one before is saved.
 
 ## Testing
 

@@ -20,3 +20,10 @@ describe('slices the way the TV reads them', () => {
     }
   });
 });
+
+describe('measure on big text', () => {
+  it('counts across its pieces like the slow count, emoji on a piece boundary included', () => {
+    const big = 'a'.repeat((1 << 20) - 1) + '😀' + 'שלום عربي é'.repeat(50000);
+    expect(measure(big)).toEqual(measureSlowly(big));
+  });
+});

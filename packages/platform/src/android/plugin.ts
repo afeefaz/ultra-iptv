@@ -69,6 +69,7 @@ export interface UltraFilesPlugin {
   readSlice(options: { path: string; offset: number; count: number }): Promise<{ text?: string }>;
   read(options: { path: string }): Promise<{ text?: string }>;
   removeDir(options: { path: string }): Promise<void>;
+  list(options: { path: string }): Promise<{ names: string[] }>;
   freeBytes(): Promise<{ bytes: number }>;
   storageInfo(): Promise<StorageInfo>;
 }

@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setFetch } from '../net/http';
 import { mockXtream } from '../testing/mock-provider';
 import { openUltraDb, useDatabaseName } from './db';
-import { memoryFiles, setCatalogFiles, setSectionWorkers, type SectionWorkerLike } from './files';
+import { measure, memoryFiles, setCatalogFiles, setSectionWorkers, type SectionWorkerLike } from './files';
 import { runSectionJob, type SectionReply } from './sectionJob';
-import { fileIndexKey, readCategoryFile, type FileIndex } from './fileStore';
+import { fileIndexKey, pieces, readCategoryFile, readInPieces, removeLeftovers, writeInPieces, type FileIndex } from './fileStore';
 import { categoriesOfKeys, categoryRowsFromFiles, favoriteKeys, getItem, itemsByKeys, listCategories, listItems, sectionFiles, sectionNames } from './queries';
 import { PlaylistService } from './service';
 
@@ -208,5 +208,38 @@ describe('catalogue in files (Samsung)', () => {
     const again = await s.refresh(b.id);
     expect(again.ok).toBe(true);
     expect(started).toBe(2);
+  });
+});
+
+describe('big texts go to and from files in pieces', () => {
+  it('cuts at most the given size, never inside an emoji', () => {
+    const text = 'ab😀cd😀';
+    for (const size of [1, 2, 3, 4, 100]) {
+      const parts = pieces(text, size);
+      expect(parts.join('')).toBe(text);
+      for (const p of parts) expect(p.length).toBeLessThanOrEqual(Math.max(size, 2));
+      for (const p of parts) expect(/^[\udc00-\udfff]|[\ud800-\udbff]$/.test(p)).toBe(false);
+    }
+  });
+
+  it('writes and reads back a text over the piece size', async () => {
+    const files = memoryFiles();
+    const text = 'שלום 😀 '.repeat(800000);
+    await writeInPieces(files, 'p/names.json', text);
+    expect(await files.read('p/names.json')).toBe(text);
+    const all = measure(text);
+    expect(await readInPieces(files, 'p/names.json', 0, all.points)).toBe(text);
+    const head = measure('שלום 😀 '.repeat(3));
+    expect(await readInPieces(files, 'p/names.json', head.bytes, all.points - head.points)).toBe(text.slice('שלום 😀 '.length * 3));
+  });
+});
+
+describe('leftovers of a crashed update', () => {
+  it('go once a section is saved; other sections and playlists stay', async () => {
+    const files = memoryFiles();
+    for (const p of ['p1/vod-new/data.json', 'p1/vod-crashed1/data.json', 'p1/vod-crashed2/names.json', 'p1/series-old/data.json', 'p2/vod-x/data.json']) await files.write(p, '[]');
+    await removeLeftovers(files, 'p1', 'vod', 'new');
+    expect(((await files.list!('p1')) ?? []).sort()).toEqual(['series-old', 'vod-new']);
+    expect(await files.list!('p2')).toEqual(['vod-x']);
   });
 });

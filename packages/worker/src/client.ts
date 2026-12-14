@@ -11,6 +11,7 @@ export interface FileHandler {
   readSlice(path: string, byteOffset: number, count: number): Promise<string | null>;
   read(path: string): Promise<string | null>;
   removeDir(path: string): Promise<void>;
+  list?(path: string): Promise<string[]>;
   freeBytes(): Promise<number | undefined>;
 }
 
@@ -93,7 +94,9 @@ export class WorkerClient {
           ? files.read(msg.path).then((text) => (text === null ? {} : { text }))
           : msg.op === 'removeDir'
             ? files.removeDir(msg.path).then(() => ({}))
-            : files.freeBytes().then((bytes) => ({ bytes }));
+            : msg.op === 'list'
+              ? (files.list ? files.list(msg.path) : Promise.resolve([] as string[])).then((names) => ({ names }))
+              : files.freeBytes().then((bytes) => ({ bytes }));
     done.then(reply, (e: unknown) => reply({ error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }));
   }
 
