@@ -1,23 +1,23 @@
 {
-  "versionCode": 28,
-  "versionName": "0.10.0",
-  "url": "https://github.com/afeefaz/ultra-iptv/releases/download/v0.10.0/UltraIPTV.apk",
-  "sha256": "418fee868d34ecd0ae92889489c633f0fd81b1fd403d742e8fb6330ed421a3db",
-  "size": 12534208,
+  "versionCode": 29,
+  "versionName": "0.10.1",
+  "url": "https://github.com/afeefaz/ultra-iptv/releases/download/v0.10.1/UltraIPTV.apk",
+  "sha256": "e9509c1fa833e89962be9a30297b08a8181425fc38f58d31c4e0c1a5c5110f9e",
+  "size": 12536344,
   "notes": {
     "en": [
-      "When a provider refuses an update, the app now shows what the provider said, and waits 30 minutes before trying again by itself.",
-      "Stop: while a playlist updates, Refresh becomes Stop. After a stopped or unfinished update, the app waits for you to press Refresh.",
-      "Gentler on providers: programme names are asked for the selected channel only, and guide requests are spaced out and pause when a provider refuses.",
-      "New defaults: movies and series open next to the categories, and Home shows just your libraries. Turn Home sections back on in Settings → Browsing.",
-      "Debug page (Settings → System → About, press the version 5 times): device details, storage space, and the full server and login in the log."
+      "Samsung TVs: search and other text boxes now use Samsung's own keyboard, with every language the TV has (Arabic, Hebrew and more).",
+      "Huge playlists on older TVs: a catalogue with around 190,000 movies now saves on 32-bit and low-memory TVs and boxes, where the app used to close at 88%.",
+      "If the app ever runs out of room while updating, it reopens by itself instead of dropping you to the TV's home screen.",
+      "Space back: leftovers of updates that stopped part-way are removed.",
+      "Quick filters: more groups found, up to 30 buttons. In long lists and grids, Back jumps to the top first."
     ],
     "ar": [
-      "عندما يرفض المزوّد التحديث، يعرض التطبيق الآن ما قاله المزوّد، وينتظر 30 دقيقة قبل المحاولة مجددًا تلقائيًا.",
-      "إيقاف: أثناء تحديث قائمة التشغيل يصبح زر «تحديث» زر «إيقاف». بعد تحديث متوقف أو غير مكتمل، ينتظر التطبيق أن تضغط «تحديث».",
-      "ألطف مع المزوّدين: تُطلب أسماء البرامج للقناة المحددة فقط، وتتباعد طلبات الدليل وتتوقف عندما يرفض المزوّد.",
-      "إعدادات افتراضية جديدة: تُفتح الأفلام والمسلسلات بجانب الفئات، وتعرض الشاشة الرئيسية مكتباتك فقط. أعد تشغيل أقسام الشاشة الرئيسية من الإعدادات ← التصفح.",
-      "صفحة التصحيح (الإعدادات ← النظام ← حول، اضغط على رقم الإصدار 5 مرات): تفاصيل الجهاز ومساحة التخزين، والخادم وبيانات الدخول كاملة في السجل."
+      "تلفزيونات سامسونج: يستخدم البحث وحقول النص الأخرى الآن لوحة مفاتيح سامسونج نفسها، بكل اللغات المتوفرة على التلفاز (العربية والعبرية وغيرها).",
+      "قوائم ضخمة على أجهزة التلفاز الأقدم: يُحفظ الآن كتالوج بحوالي 190,000 فيلم على أجهزة التلفاز والأجهزة ذات 32 بت أو الذاكرة القليلة، حيث كان التطبيق يُغلق عند 88%.",
+      "إذا نفدت مساحة التطبيق أثناء التحديث، يُعاد فتحه تلقائيًا بدلًا من إعادتك إلى الشاشة الرئيسية للتلفاز.",
+      "استعادة المساحة: تُحذف بقايا التحديثات التي توقفت في منتصفها.",
+      "عوامل التصفية السريعة: مجموعات أكثر، حتى 30 زرًا. في القوائم والشبكات الطويلة، زر الرجوع ينتقل إلى الأعلى أولًا."
     ]
   }
 }

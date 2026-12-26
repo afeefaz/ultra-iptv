@@ -1,15 +1,15 @@
 {
-  "version": "0.10.0",
-  "notes": "When a provider refuses an update, the app now shows what the provider said, and waits 30 minutes before trying again by itself.\nStop: while a playlist updates, Refresh becomes Stop. After a stopped or unfinished update, the app waits for you to press Refresh.\nGentler on providers: programme names are asked for the selected channel only, and guide requests are spaced out and pause when a provider refuses.\nNew defaults: movies and series open next to the categories, and Home shows just your libraries. Turn Home sections back on in Settings → Browsing.\nDebug page (Settings → System → About, press the version 5 times): device details, storage space, and the full server and login in the log.",
-  "pub_date": "2026-12-04T11:27:58.945Z",
+  "version": "0.10.1",
+  "notes": "Samsung TVs: search and other text boxes now use Samsung's own keyboard, with every language the TV has (Arabic, Hebrew and more).\nHuge playlists on older TVs: a catalogue with around 190,000 movies now saves on 32-bit and low-memory TVs and boxes, where the app used to close at 88%.\nIf the app ever runs out of room while updating, it reopens by itself instead of dropping you to the TV's home screen.\nSpace back: leftovers of updates that stopped part-way are removed.\nQuick filters: more groups found, up to 30 buttons. In long lists and grids, Back jumps to the top first.",
+  "pub_date": "2026-12-26T16:24:42.740Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/afeefaz/ultra-iptv/releases/download/v0.10.0/UltraIPTV-mac.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMkJlbm1EeVBxV3pMZTNVMkVyUExqV3hoVlNtbXRiT21HQm5SeERVRmRIRTJ3bEdEbjNHejJEU1BXeUk3VGJqaW40SjYrRkFiSWZhdlNUR2dVQlpkSU9Ya3NsQUEyVWdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzgzMjI2CWZpbGU6VWx0cmEgSVBUVi5hcHAudGFyLmd6CXZlcnNpb246MC4xMC4wCnpXZzNua2pSMEphcVpOdFVjR2xzcWE4YW4wU3JUM0c0azIyRy9WenhXVTc2WktDTVhuMUV0WHZ6Z2RoRGFldWNNbElkNjdkYkpOaDhCbzgvNEVoVkRBPT0K"
+      "url": "https://github.com/afeefaz/ultra-iptv/releases/download/v0.10.1/UltraIPTV-mac.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMkJlbm1EeVBxVzJsTit2OG1iWnh0aEVxZisxYWlyb3FHaUZMNGp4dWppOVZyTXRLcFZuOStQU2ExWWhmSUdvTGZtSkV5d1ZiWnBZdndOMHdQSzVoTElJTFFOcWZ5cHdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MzAxODYyCWZpbGU6VWx0cmEgSVBUVi5hcHAudGFyLmd6CXZlcnNpb246MC4xMC4xCkFZeE5rU1p2bi9DQ3RhSFlYb0ZTS0NoakFWVTFOc2ZPa1NYOTNZV1JVTmV3VGgyaWd4bVd6MFo3emdoNms1b1htbE5LRUZHby95aHVFOHNCeUhUckRRPT0K"
     },
     "windows-x86_64": {
-      "url": "https://github.com/afeefaz/ultra-iptv/releases/download/v0.10.0/UltraIPTV-windows-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMkJlbm1EeVBxVzY0T0Z5S2JiSkdGRzY0dkw3WDg3T2hSMmk2Z21DNFBHRml6ejIxZDd1NXV0Q3Jha1RZNUxXTk54aWFtYU1RMFpZaXVYNDNidVNUYkRMWjVLazZUelE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzgzNjAxCWZpbGU6VWx0cmEgSVBUVl8wLjEwLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTAuMApLaHFpS1ZEMDhvOHpVRlIyTExTQW4rMXh2c3A5cmdvNHROZDJUTWErVTYweFBJWUp4ckxXUlY4WnNqc0x2L1h3ZDFZWkZKWnhvQWdaTXd5QU9uQVNDQT09Cg=="
+      "url": "https://github.com/afeefaz/ultra-iptv/releases/download/v0.10.1/UltraIPTV-windows-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMkJlbm1EeVBxVzI5OUFHZ3U1MGhGN3dUTTJLYVFqREJIK1JYaUYxTzFxa2pMc3hzMnNva1VqcUhnWUYwajVrejcyQUwydC9rRm5QTktjVFVUZHZhMjMwSGlmSVFtQndjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MzAyMjMxCWZpbGU6VWx0cmEgSVBUVl8wLjEwLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTAuMQppTUJsL2RadG4wUzFoSFJlUE1YRmc2NFAyUy9vZmYzSTdlUitYSTBSWnl2ZVpHc1pycVhxZVRWS1ZqZnRYQ3BCY1MxUHVBS0pMZWNNTG9ST2VHOHRDZz09Cg=="
     }
   }
 }
