@@ -176,7 +176,7 @@ interface PlayerAdapter {
 ### Playlists (add/edit form designed for a remote)
 - **Type:** segmented picker, Xtream / M3U URL.
 - **Fields:** name, server (with quick-insert chips `http://`, `https://`, `:8080`, `.com`, `/`), username, password (masked, with a reveal toggle), or M3U URL; advanced: user agent.
-- **Text entry on TV:** an on-screen keyboard with a URL row; the system keyboard on phone/web.
+- **Text entry:** the device's own keyboard everywhere, TVs included, so every language the device has works (Samsung's keyboard on Samsung TVs: its keys are left alone while it's open, and Done, Cancel or Return leave the text box). The app's own on-screen keyboard, with a URL row, remains only for the browser's TV test mode.
 - **Paste a full Xtream URL** (Android/web): the form fills in server, username and password from it.
 - **"Test & save":** for Xtream, runs the login call and shows provider status (account status, expiry, max connections) as information only. For M3U, fetches the header plus first entries.
 - **Playlist list:** add, edit, delete (with confirmation), reorder, refresh now, set active. **Credentials are never shown in full**: host + username only.

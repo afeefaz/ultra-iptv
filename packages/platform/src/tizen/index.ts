@@ -3,6 +3,7 @@ import type { DeviceInfo, Platform } from '../types';
 import { tizenGlobals } from './api';
 import { tizenCatalogFiles, tizenStorage } from './files';
 import { AvPlayPlayer } from './player';
+import { closesKeyboard, typingIn } from './typing';
 
 let files: ReturnType<typeof tizenCatalogFiles> | null = null;
 
@@ -49,7 +50,8 @@ function registerKeys(): void {
 /** Samsung TVs (spec §3): the legacy bundle in the TV's web runtime, with AVPlay for video. */
 export const tizenPlatform: Platform = {
   id: 'tizen',
-  textInput: 'osk',
+  // Samsung's own keyboard: every language the TV has (the app's keyboard only had English letters).
+  textInput: 'native',
   isTv: () => true,
   reducedEffects: true,
   // AVPlay plays raw MPEG-TS natively; it's what providers serve most reliably.
@@ -59,6 +61,12 @@ export const tizenPlatform: Platform = {
     start(handler) {
       registerKeys();
       const onKeyDown = (ev: KeyboardEvent) => {
+        // Samsung's keyboard is up: its keys are its own (never blocked); closing it leaves the box.
+        const box = typingIn();
+        if (box) {
+          if (closesKeyboard(ev)) box.blur();
+          return;
+        }
         const key = toKey(ev);
         if (key && handler({ key, raw: ev.key || ev.keyCode, repeat: ev.repeat })) ev.preventDefault();
       };

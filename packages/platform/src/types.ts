@@ -79,7 +79,10 @@ export interface Platform {
   keys: KeysAdapter;
   fileExport: FileExportAdapter;
   device(): DeviceInfo;
-  /** `osk`: the app's on-screen keyboard (TVs); `native`: the system keyboard (phones, desktop). */
+  /**
+   * `native`: the device's own keyboard, with every language it has (phones, desktop, Android TV,
+   * Samsung). `osk`: the app's on-screen keyboard, English letters only (the browser's TV test mode).
+   */
   textInput: 'osk' | 'native';
   /** One player per app, reused for every channel (spec §4.2). */
   createPlayer(): PlayerAdapter;
